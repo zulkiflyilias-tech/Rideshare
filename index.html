@@ -1,1361 +1,928 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RideDirect — Unified Fare Estimator & Booking</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #273549;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #10b981;
-      --primary-hover: #059669;
-      --accent: #38bdf8;
-      --danger: #ef4444;
-      --warning: #f59e0b;
-      --radius: 12px;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-      padding-bottom: 90px;
-    }
-
-    /* Sticky Top Header */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: rgba(15, 23, 42, 0.95);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-    }
-    .topbar-inner {
-      max-width: 820px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .brand-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .brand-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .status-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--primary);
-      display: inline-block;
-    }
-    .driver-pill {
-      font-size: 0.78rem;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 4px 10px;
-      border-radius: 999px;
-      color: var(--muted);
-    }
-    .driver-pill strong { color: var(--text); }
-
-    /* Step Switcher & Live Fare Pill */
-    .nav-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .step-tabs { display: flex; gap: 8px; }
-    .step-btn {
-      background: var(--surface);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .step-btn.active {
-      background: var(--primary);
-      color: #052e16;
-      border-color: var(--primary);
-    }
-    .step-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .live-fare-pill {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 5px 12px;
-      border-radius: 999px;
-    }
-
-    /* Main Container */
-    .container {
-      max-width: 820px;
-      margin: 18px auto;
-      padding: 0 16px;
-    }
-    .view-section { display: none; }
-    .view-section.active { display: block; }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-    .card-title {
-      font-size: 1rem;
-      font-weight: 700;
-      margin-bottom: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* Form Controls & Autocomplete */
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    @media (max-width: 600px) {
-      .grid-2, .grid-3 { grid-template-columns: 1fr; }
-    }
-
-    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; position: relative; }
-    label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
-    .input-with-btn { display: flex; gap: 6px; align-items: stretch; }
-    input, select {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      width: 100%;
-    }
-    input:focus, select:focus { outline: none; border-color: var(--accent); }
-
-    .autocomplete-list {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      right: 0;
-      z-index: 40;
-      background: var(--surface-2);
-      border: 1px solid var(--accent);
-      border-radius: 8px;
-      margin-top: 4px;
-      max-height: 210px;
-      overflow-y: auto;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
-      display: none;
-    }
-    .autocomplete-list.open { display: block; }
-    .autocomplete-item {
-      padding: 9px 12px;
-      font-size: 0.86rem;
-      cursor: pointer;
-      border-bottom: 1px solid var(--border);
-    }
-    .autocomplete-item:last-child { border-bottom: none; }
-    .autocomplete-item:hover { background: rgba(56, 189, 248, 0.15); }
-
-    /* Buttons */
-    .btn {
-      border: none;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: 0.15s;
-      white-space: nowrap;
-    }
-    .btn-primary { background: var(--primary); color: #052e16; }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    .btn-secondary:hover { border-color: var(--accent); }
-    .btn-gps.active { border-color: var(--primary); color: var(--primary); background: rgba(16, 185, 129, 0.12); }
-    .btn-whatsapp { background: #25d366; color: #052e16; }
-    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
-    .btn-block { width: 100%; }
-
-    /* Route Cards */
-    .route-options {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 10px;
-      margin-top: 12px;
-    }
-    .route-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .route-card.selected {
-      border-color: var(--primary);
-      background: rgba(16, 185, 129, 0.08);
-    }
-    .route-card-header {
-      display: flex;
-      justify-content: space-between;
-      font-weight: 700;
-      font-size: 0.9rem;
-      margin-bottom: 4px;
-    }
-    .route-meta { font-size: 0.8rem; color: var(--muted); }
-
-    /* Breakdown Table */
-    .breakdown-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 6px 0;
-      font-size: 0.88rem;
-      border-bottom: 1px dashed var(--border);
-    }
-    .breakdown-row:last-child { border-bottom: none; }
-    .breakdown-row.highlight {
-      font-weight: 700;
-      font-size: 1rem;
-      color: var(--primary);
-      padding-top: 10px;
-    }
-    .breakdown-row.driver-net { font-weight: 700; color: var(--accent); }
-
-    /* Toggle Pills */
-    .pill-group { display: flex; gap: 8px; flex-wrap: wrap; }
-    .pill-choice {
-      flex: 1;
-      min-width: 90px;
-      text-align: center;
-      padding: 9px 10px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.85rem;
-      font-weight: 600;
-    }
-    .pill-choice.active {
-      background: rgba(56, 189, 248, 0.16);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    /* Stepper Counters */
-    .counter-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .counter-controls { display: flex; align-items: center; gap: 10px; }
-    .counter-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    /* Alerts & Locked Recap */
-    .alert-error {
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid var(--danger);
-      color: #fecaca;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      margin-top: 10px;
-      display: none;
-    }
-    .status-note {
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-top: 6px;
-    }
-    .recap-banner {
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-    }
-
-    details summary { cursor: pointer; font-weight: 600; color: var(--muted); user-select: none; }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.8);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 100;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      max-width: 520px;
-      width: 100%;
-      padding: 18px;
-      max-height: 90vh;
-      overflow-y: auto;
-    }
-    pre.summary-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
-      white-space: pre-wrap;
-      font-family: inherit;
-      font-size: 0.86rem;
-      margin: 12px 0;
-      color: #e2e8f0;
-    }
-    .action-bar { display: flex; gap: 10px; flex-wrap: wrap; }
-    .action-bar > * { flex: 1; min-width: 140px; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Hailing Booking Form</title>
+    <!-- Tailwind CSS (Play CDN for prototyping; bundle for production) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .tab-btn {
+            transition: all 0.25s ease-in-out;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
 </head>
-<body>
+<body class="bg-slate-50 min-h-screen text-slate-800 flex flex-col justify-between antialiased selection:bg-indigo-500 selection:text-white">
 
-  <!-- Sticky Header -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-row">
-        <div class="brand-title">
-          <span class="status-dot"></span>
-          <span>RideDirect</span>
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+                    <i class="fa-solid fa-car-side text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight text-slate-900">RideDirect</h1>
+                    <p class="text-xs text-slate-500 font-medium">Premium E-Hailing & Airport Transfers</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>System Online</span>
+            </div>
         </div>
-        <div class="driver-pill">
-          <strong>Zulkifly Bin Ilias</strong> · Perodua Bezza 1.0G (<strong>QS9529Y</strong>)
-        </div>
-      </div>
+    </header>
 
-      <div class="nav-row">
-        <div class="step-tabs">
-          <button class="step-btn active" id="tabStep1" onclick="switchStep(1)">1. Route & Fare</button>
-          <button class="step-btn" id="tabStep2" onclick="switchStep(2)" disabled>2. Booking Details</button>
+    <!-- Main Container -->
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 w-full flex-grow">
+
+        <!-- DRIVER INFORMATION HIGHLIGHT CARD -->
+        <div class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 rounded-2xl p-5 sm:p-6 mb-6 text-white shadow-xl border border-indigo-700/50 relative overflow-hidden">
+            <div class="absolute -right-6 -bottom-6 text-indigo-700/20 text-9xl pointer-events-none">
+                <i class="fa-solid fa-id-card"></i>
+            </div>
+
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2 text-indigo-300 font-bold uppercase text-xs tracking-wider">
+                        <i class="fa-solid fa-user-shield"></i>
+                        <span>Assigned Official Driver</span>
+                    </div>
+                    <h2 class="text-xl sm:text-2xl font-black text-white tracking-tight">
+                        Zulkifly Bin Ilias <span class="text-xs font-semibold text-indigo-200 bg-indigo-700/60 px-2 py-0.5 rounded-md ml-1">(Malay Driver)</span>
+                    </h2>
+                </div>
+
+                <!-- CAR MODEL & PLATE HIGHLIGHT BOX -->
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 bg-white/10 backdrop-blur-md p-3 sm:p-4 rounded-xl border border-white/15">
+                    <div class="w-12 h-12 rounded-lg bg-indigo-500/30 border border-indigo-400/40 flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-car text-amber-300 text-2xl"></i>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-200 block">Vehicle & License Plate</span>
+                        <div class="flex items-baseline gap-2 flex-wrap">
+                            <span class="text-base sm:text-lg font-extrabold text-white">Perodua Bezza 1.0G <span class="text-xs font-normal text-slate-300">(White)</span></span>
+                            <span class="text-xl sm:text-2xl font-black text-amber-300 tracking-wider bg-slate-900/80 px-2.5 py-0.5 rounded-lg border border-amber-400/30">QS9529Y</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="live-fare-pill" id="liveFarePill">RM 0.00 · 0.0 km</div>
-      </div>
+
+        <!-- Form Card -->
+        <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-100 overflow-hidden">
+
+            <!-- Service Type Switcher Tabs -->
+            <div class="bg-slate-100/80 p-1.5 sm:p-2 border-b border-slate-200 flex rounded-t-2xl" role="tablist">
+                <button type="button" id="tab-normal" role="tab" aria-selected="true" onclick="switchBookingType('normal')" class="tab-btn flex-1 py-3 px-4 rounded-xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2.5 bg-white text-indigo-600 shadow-sm">
+                    <i class="fa-solid fa-taxi"></i>
+                    <span>Normal Booking</span>
+                </button>
+                <button type="button" id="tab-airport" role="tab" aria-selected="false" onclick="switchBookingType('airport')" class="tab-btn flex-1 py-3 px-4 rounded-xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2.5 text-slate-500 hover:text-slate-700">
+                    <i class="fa-solid fa-plane-departure"></i>
+                    <span>Airport Transfer</span>
+                </button>
+            </div>
+
+            <!-- Booking Form Start -->
+            <form id="bookingForm" onsubmit="handleBookingSubmit(event)" class="p-5 sm:p-8 space-y-8">
+
+                <!-- SECTION 1: Passenger Info & Trip Route -->
+                <div>
+                    <div class="flex items-center gap-2 mb-4">
+                        <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 text-xs font-bold flex items-center justify-center">1</span>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Passenger & Route Details</h2>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                        <!-- Pax Name -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="paxName">
+                                Full Name <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-regular fa-user"></i>
+                                </span>
+                                <input type="text" id="paxName" name="name" autocomplete="name" required placeholder="John Doe"
+                                       class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Phone Number -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="phoneNum">
+                                Phone Number <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-phone"></i>
+                                </span>
+                                <input type="tel" id="phoneNum" name="tel" autocomplete="tel" required placeholder="+60 12-345 6789"
+                                       class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                            </div>
+                        </div>
+
+                        <!-- From / Pickup Location -->
+                        <div id="fromWrapper">
+                            <label id="fromLabel" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="fromLocation">
+                                Pickup Location (From) <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative" id="fromInputContainer"></div>
+                        </div>
+
+                        <!-- To / Drop-off Location -->
+                        <div id="toWrapper">
+                            <label id="toLabel" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="toLocation">
+                                Drop-off Location (To) <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative" id="toInputContainer"></div>
+                        </div>
+
+                        <!-- Date & Time -->
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="dateTime">
+                                Date & Time <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-regular fa-calendar-check"></i>
+                                </span>
+                                <input type="datetime-local" id="dateTime" required
+                                       class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- SECTION 2A: Normal Booking Pax Breakdown -->
+                <div id="normalFields" class="space-y-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 text-xs font-bold flex items-center justify-center">2</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">Passenger Count</h2>
+                        </div>
+                        <span class="text-xs bg-amber-50 text-amber-700 border border-amber-200 px-3 py-1 rounded-full font-medium">
+                            <i class="fa-solid fa-triangle-exclamation mr-1"></i> Sedan Rules Apply
+                        </span>
+                    </div>
+
+                    <!-- Vehicle Rule Note -->
+                    <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl flex items-start gap-3">
+                        <div class="text-indigo-600 text-lg mt-0.5">
+                            <i class="fa-solid fa-car"></i>
+                        </div>
+                        <div class="text-xs sm:text-sm text-slate-600">
+                            <p class="font-semibold text-slate-800">Perodua Bezza Capacity Limits:</p>
+                            <ul class="list-disc list-inside mt-1 space-y-0.5 text-slate-500">
+                                <li>Maximum <strong>3 Adults</strong> (without children)</li>
+                                <li>OR <strong>2 Adults + 2 Children</strong> max</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Input Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="normalAdults">
+                                Adults
+                            </label>
+                            <select id="normalAdults" onchange="validatePax('normal')"
+                                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                                <option value="1">1 Adult</option>
+                                <option value="2" selected>2 Adults</option>
+                                <option value="3">3 Adults</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="normalChildren">
+                                Children <span class="text-emerald-700 font-bold">(12 yrs & below)</span>
+                            </label>
+                            <select id="normalChildren" onchange="validatePax('normal')"
+                                    class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                                <option value="0" selected>0 Children</option>
+                                <option value="1">1 Child</option>
+                                <option value="2">2 Children</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Validation Warning Banner for Normal Booking -->
+                    <div id="normalWarning" class="hidden bg-rose-50 border border-rose-200 text-rose-700 p-3.5 rounded-xl text-xs sm:text-sm flex items-start gap-2.5" role="alert">
+                        <i class="fa-solid fa-circle-exclamation text-base mt-0.5 shrink-0"></i>
+                        <span id="normalWarningText">Exceeded standard capacity rules.</span>
+                    </div>
+                </div>
+
+                <!-- SECTION 2B: Airport Booking Specific Fields -->
+                <div id="airportFields" class="hidden space-y-6">
+                    <div class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 text-xs font-bold flex items-center justify-center">2</span>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Flight & Luggage Details</h2>
+                    </div>
+
+                    <!-- Flight Type Toggle & Flight Number -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <span class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                                Flight Type
+                            </span>
+                            <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                                <button type="button" id="btn-arrival" onclick="setFlightType('Arrival')"
+                                        class="py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white text-indigo-600 shadow-sm flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-plane-arrival"></i> Arrival
+                                </button>
+                                <button type="button" id="btn-departure" onclick="setFlightType('Departure')"
+                                        class="py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-plane-departure"></i> Departure
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="flightNum">
+                                Flight Number <span class="text-slate-400 font-normal lowercase">(optional)</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fa-solid fa-ticket"></i>
+                                </span>
+                                <input type="text" id="flightNum" placeholder="e.g. MH360 / AK512"
+                                       class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all uppercase">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Airport Passenger Breakdown -->
+                    <div class="bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 space-y-3">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-users text-indigo-500"></i> Passenger Count
+                            </h3>
+                            <span class="text-[11px] text-indigo-600 font-semibold">Max 3 Adults OR 2 Adults + 2 Kids</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="airportAdults">
+                                    Adults
+                                </label>
+                                <select id="airportAdults" onchange="validatePax('airport')"
+                                        class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                                    <option value="1">1 Adult</option>
+                                    <option value="2" selected>2 Adults</option>
+                                    <option value="3">3 Adults</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5" for="airportChildren">
+                                    Children <span class="text-emerald-700 font-bold">(12 yrs & below)</span>
+                                </label>
+                                <select id="airportChildren" onchange="validatePax('airport')"
+                                        class="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                                    <option value="0" selected>0 Children</option>
+                                    <option value="1">1 Child</option>
+                                    <option value="2">2 Children</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Validation Warning Banner for Airport Pax -->
+                        <div id="airportWarning" class="hidden bg-rose-50 border border-rose-200 text-rose-700 p-3.5 rounded-xl text-xs sm:text-sm flex items-start gap-2.5" role="alert">
+                            <i class="fa-solid fa-circle-exclamation text-base mt-0.5 shrink-0"></i>
+                            <span id="airportWarningText">Exceeded capacity rules.</span>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Luggage Breakdown -->
+                    <div class="bg-slate-50 p-4 sm:p-5 rounded-xl border border-slate-200 space-y-3">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-suitcase text-indigo-500"></i> Luggage Breakdown
+                            </h3>
+                            <span class="text-[11px] text-amber-700 font-semibold bg-amber-50 px-2.5 py-0.5 rounded-md border border-amber-200">
+                                Max 3 Large Luggage Limit
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <!-- Large Luggage (Max 3) -->
+                            <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-800 block">Large Check-in</span>
+                                    <span class="text-[10px] text-slate-400">28" - 30" (Max 3)</span>
+                                </div>
+                                <div class="flex items-center justify-between mt-3">
+                                    <button type="button" aria-label="Decrease large luggage" onclick="adjustLuggage('luggageLarge', -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-base transition-colors">-</button>
+                                    <span id="luggageLarge" class="font-bold text-base text-slate-800">0</span>
+                                    <button type="button" aria-label="Increase large luggage" onclick="adjustLuggage('luggageLarge', 1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-base transition-colors">+</button>
+                                </div>
+                            </div>
+
+                            <!-- Medium Luggage -->
+                            <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-800 block">Medium Check-in</span>
+                                    <span class="text-[10px] text-slate-400">24" - 26" inches</span>
+                                </div>
+                                <div class="flex items-center justify-between mt-3">
+                                    <button type="button" aria-label="Decrease medium luggage" onclick="adjustLuggage('luggageMedium', -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-base transition-colors">-</button>
+                                    <span id="luggageMedium" class="font-bold text-base text-slate-800">0</span>
+                                    <button type="button" aria-label="Increase medium luggage" onclick="adjustLuggage('luggageMedium', 1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-base transition-colors">+</button>
+                                </div>
+                            </div>
+
+                            <!-- Hand Carry -->
+                            <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between">
+                                <div>
+                                    <span class="text-xs font-bold text-slate-800 block">Hand Carry / Small</span>
+                                    <span class="text-[10px] text-slate-400">Backpacks / Cabin Bag</span>
+                                </div>
+                                <div class="flex items-center justify-between mt-3">
+                                    <button type="button" aria-label="Decrease hand carry luggage" onclick="adjustLuggage('luggageSmall', -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-base transition-colors">-</button>
+                                    <span id="luggageSmall" class="font-bold text-base text-slate-800">0</span>
+                                    <button type="button" aria-label="Increase hand carry luggage" onclick="adjustLuggage('luggageSmall', 1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold text-base transition-colors">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommended Vehicle Alert Box -->
+                    <div id="vehicleRecommendation" class="p-3.5 rounded-xl border text-xs sm:text-sm flex items-center gap-3 transition-all bg-indigo-50 border-indigo-200 text-indigo-900">
+                        <i id="vehicleRecIcon" class="fa-solid fa-car-side text-lg text-indigo-600 shrink-0"></i>
+                        <div id="vehicleRecContent">
+                            <span class="font-bold block">Assigned Vehicle:</span>
+                            <span>Perodua Bezza 1.0G Sedan (White) - QS9529Y</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="pt-2">
+                    <button type="submit" id="submitBtn"
+                            class="w-full py-3.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-all flex items-center justify-center gap-2">
+                        <span>Confirm & Preview Ride</span>
+                        <i class="fa-solid fa-arrow-right text-sm"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-6">
+        <div class="max-w-4xl mx-auto px-4 text-center text-xs text-slate-400">
+            <p>© 2026 RideDirect Mobility Inc. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- Booking Confirmation Modal -->
+    <div id="summaryModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden transform transition-all flex flex-col max-h-[90vh]">
+
+            <!-- Modal Header -->
+            <div class="bg-indigo-600 text-white p-5 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-circle-check text-xl text-emerald-400"></i>
+                    <div>
+                        <h3 id="modalTitle" class="font-bold text-base leading-tight">Booking Summary</h3>
+                        <p class="text-xs text-indigo-100">Review details before sending to WhatsApp</p>
+                    </div>
+                </div>
+                <button type="button" aria-label="Close summary modal" onclick="closeModal()" class="text-indigo-200 hover:text-white p-1 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Content -->
+            <div id="modalBody" class="p-6 overflow-y-auto space-y-4 text-sm text-slate-700"></div>
+
+            <!-- Modal Actions Footer -->
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex gap-3">
+                <button type="button" onclick="closeModal()" class="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100 transition-colors">
+                    Edit Details
+                </button>
+                <button type="button" onclick="sendToWhatsApp()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-md shadow-emerald-200 transition-colors flex items-center justify-center gap-2">
+                    <i class="fa-brands fa-whatsapp text-lg"></i>
+                    <span>Send via WhatsApp</span>
+                </button>
+            </div>
+        </div>
     </div>
-  </header>
 
-  <main class="container">
-
-    <!-- ==================== STEP 1: FARE & ROUTE ESTIMATOR (v2) ==================== -->
-    <section id="viewStep1" class="view-section active">
-      <div class="card">
-        <div class="card-title">
-          <span>Route & Toll Estimator</span>
-          <button class="btn btn-secondary btn-sm" onclick="swapLocations()">⇅ Swap</button>
-        </div>
-
-        <!-- Pickup with Readable GPS Toggle & Autocomplete -->
-        <div class="field">
-          <label for="pickupInput">Pickup Location *</label>
-          <div class="input-with-btn">
-            <input type="text" id="pickupInput" placeholder="Type address or tap GPS..."
-              oninput="handleLocationInput('pickup')" autocomplete="off" />
-            <button type="button" class="btn btn-secondary btn-gps" id="gpsPickupBtn"
-              title="Use Current GPS Street Address" onclick="toggleGpsLocation('pickup')">📍 GPS</button>
-          </div>
-          <div class="autocomplete-list" id="pickupSuggestions"></div>
-        </div>
-
-        <div id="stopsContainer"></div>
-        <div style="margin-bottom: 12px;">
-          <button class="btn btn-secondary btn-sm" onclick="addStop()">+ Add Stop</button>
-        </div>
-
-        <!-- Dropoff with Readable GPS Toggle & Autocomplete -->
-        <div class="field">
-          <label for="dropoffInput">Drop-off Location *</label>
-          <div class="input-with-btn">
-            <input type="text" id="dropoffInput" placeholder="e.g., KLIA Terminal 1, Sepang"
-              oninput="handleLocationInput('dropoff')" autocomplete="off" />
-            <button type="button" class="btn btn-secondary btn-gps" id="gpsDropoffBtn"
-              title="Use Current GPS Street Address" onclick="toggleGpsLocation('dropoff')">📍 GPS</button>
-          </div>
-          <div class="autocomplete-list" id="dropoffSuggestions"></div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label>Trip Surcharge Tag</label>
-            <select id="surchargeTag" onchange="recalculateFare()">
-              <option value="none">Standard Route (No Extra Tag)</option>
-              <option value="urban">Urban / Airport / POI Surcharge</option>
-              <option value="highland">Highland Surcharge</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Booking Mode</label>
-            <select id="step1BookingType" onchange="syncBookingType(this.value)">
-              <option value="normal">Normal Booking</option>
-              <option value="airport">Airport Transfer</option>
-            </select>
-          </div>
-        </div>
-
-        <button class="btn btn-primary btn-block" id="calcBtn" onclick="calculateRoutes()">Calculate Routes & Class 1 Tolls</button>
-        <div class="status-note" id="routingSourceNote">Mode: Ready (configure HERE API key in settings for live gantry data, or run offline estimator).</div>
-
-        <div id="routeOptionsContainer" class="route-options"></div>
-      </div>
-
-      <!-- Fare & Commission Breakdown -->
-      <div class="card" id="breakdownCard" style="display:none;">
-        <div class="card-title">
-          <span>Fare & Commission Breakdown</span>
-          <span style="font-size:0.78rem; color:var(--muted);" id="tollSequenceLabel">0 tolls</span>
-        </div>
-
-        <div id="tollSequenceList" style="font-size:0.82rem; color:var(--accent); margin-bottom:10px;"></div>
-
-        <div class="breakdown-row"><span>Distance Fare</span><span id="bdDistance">RM 0.00</span></div>
-        <div class="breakdown-row"><span>Urban / Highland Surcharge</span><span id="bdSurcharge">RM 0.00</span></div>
-        <div class="breakdown-row"><span>Long-Haul Return Contribution</span><span id="bdReturn">RM 0.00</span></div>
-        <div class="breakdown-row"><span>Transport Fare (Commissionable)</span><span id="bdTransport">RM 0.00</span></div>
-        <div class="breakdown-row"><span>Highway Tolls (Class 1 Pass-through)</span><span id="bdTolls">RM 0.00</span></div>
-        <div class="breakdown-row highlight"><span>Rounded Customer Quotation</span><span id="bdQuoted">RM 0.00</span></div>
-        <div class="breakdown-row"><span>Admin Commission</span><span id="bdComm">-RM 0.00</span></div>
-        <div class="breakdown-row"><span>Driver TnG / Toll Outlay</span><span id="bdOutlay">-RM 0.00</span></div>
-        <div class="breakdown-row driver-net"><span>Net In-Hand After Tolls & Comm.</span><span id="bdDriverNet">RM 0.00</span></div>
-
-        <div class="action-bar" style="margin-top: 14px;">
-          <button class="btn btn-secondary" onclick="copyDriverLog()">📋 Copy Driver Log</button>
-          <button class="btn btn-whatsapp" onclick="sendQuickQuoteWhatsApp()">💬 Quick Quote (WhatsApp)</button>
-          <button class="btn btn-primary" onclick="switchStep(2)">Continue to Booking →</button>
-        </div>
-      </div>
-
-      <!-- Collapsible Settings, HERE API Key & TollGuru CSV -->
-      <div class="card">
-        <details>
-          <summary>⚙️ Fare Settings, HERE API Key & TollGuru CSV</summary>
-          <div style="margin-top: 12px;">
-            <div class="field">
-              <label for="cfgHereApiKey">HERE Routing & Geocoding API Key (Personal Device Storage)</label>
-              <input type="text" id="cfgHereApiKey" placeholder="Paste HERE API key for live routes, autocomplete & tolls" />
-            </div>
-
-            <div class="grid-3">
-              <div class="field"><label>Rate (RM/km)</label><input type="number" step="0.05" id="cfgRateKm" /></div>
-              <div class="field"><label>Minimum Fare (RM)</label><input type="number" step="0.50" id="cfgMinFare" /></div>
-              <div class="field"><label>Urban/POI Surcharge (RM)</label><input type="number" step="1" id="cfgUrban" /></div>
-              <div class="field"><label>Highland Surcharge (RM)</label><input type="number" step="1" id="cfgHighland" /></div>
-              <div class="field"><label>Long-Haul Trigger (km)</label><input type="number" step="1" id="cfgLongHaulKm" /></div>
-              <div class="field"><label>Return Contrib. (%)</label><input type="number" step="1" id="cfgReturnPct" /></div>
-              <div class="field"><label>Admin Commission (%)</label><input type="number" step="1" id="cfgCommPct" /></div>
-              <div class="field"><label>Flat Comm. Fee (RM)</label><input type="number" step="0.50" id="cfgFlatComm" /></div>
-              <div class="field">
-                <label>Fare Rounding</label>
-                <select id="cfgRounding">
-                  <option value="1">Nearest RM 1.00</option>
-                  <option value="0.5">Nearest RM 0.50</option>
-                  <option value="0.1">Nearest RM 0.10</option>
-                  <option value="0.01">Exact Sen</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- TollGuru CSV Tariff Override -->
-            <div class="field" style="border-top:1px solid var(--border); padding-top:10px;">
-              <label for="tollGuruCsvInput">Import TollGuru Class 1 CSV Tariff Override (Optional)</label>
-              <input type="file" id="tollGuruCsvInput" accept=".csv" onchange="importTollGuruCsv(event)" />
-              <div class="status-note" id="tollTariffStatus">No custom TollGuru CSV tariffs loaded.</div>
-            </div>
-
-            <div class="action-bar">
-              <button class="btn btn-primary btn-sm" onclick="saveSettings()">Save Settings</button>
-              <button class="btn btn-secondary btn-sm" onclick="resetSettings()">Restore Defaults</button>
-            </div>
-          </div>
-        </details>
-      </div>
-    </section>
-
-    <!-- ==================== STEP 2: BOOKING DETAILS (v1) ==================== -->
-    <section id="viewStep2" class="view-section">
-      <div class="recap-banner">
-        <div>
-          <div style="font-size:0.78rem; color:var(--primary); font-weight:700; text-transform:uppercase;">Locked Route & Fare</div>
-          <div style="font-weight:700; margin:2px 0;" id="recapRouteText">—</div>
-          <div style="font-size:0.83rem; color:var(--muted);" id="recapFareMeta">—</div>
-        </div>
-        <button class="btn btn-secondary btn-sm" onclick="switchStep(1)">✎ Edit Route</button>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>1. Passenger & Schedule</span></div>
-
-        <div class="field">
-          <label>Service Type</label>
-          <div class="pill-group">
-            <div class="pill-choice active" id="pillNormal" onclick="syncBookingType('normal')">Normal Booking</div>
-            <div class="pill-choice" id="pillAirport" onclick="syncBookingType('airport')">Airport Transfer</div>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="paxName">Full Name *</label>
-            <input type="text" id="paxName" placeholder="Passenger full name" />
-          </div>
-          <div class="field">
-            <label for="paxPhone">Phone / WhatsApp Number *</label>
-            <input type="tel" id="paxPhone" placeholder="e.g., 012-3456789" />
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="pickupDateTime">Pickup Date & Time *</label>
-          <input type="datetime-local" id="pickupDateTime" />
-        </div>
-
-        <div id="flightFieldsBox" style="display:none; border-top:1px solid var(--border); padding-top:12px; margin-top:4px;">
-          <div class="grid-2">
-            <div class="field">
-              <label>Flight Direction</label>
-              <select id="flightType">
-                <option value="Arrival">Arrival (Airport Pickup)</option>
-                <option value="Departure">Departure (Airport Drop-off)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="flightNumber">Flight Number (Optional)</label>
-              <input type="text" id="flightNumber" placeholder="e.g., MH123 / AK512" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">
-          <span>2. Passenger Count & Luggage</span>
-          <span style="font-size:0.75rem; color:var(--muted);">Perodua Bezza Sedan Rules</span>
-        </div>
-        <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
-          Capacity limit: Max <strong>3 Adults</strong> (0 children) OR <strong>2 Adults + 2 Children</strong> (12 yrs & below). Max <strong>3 Large</strong> check-in bags.
-        </p>
-
-        <div class="grid-2" style="margin-bottom: 12px;">
-          <div class="counter-box">
-            <div>
-              <div style="font-weight:600; font-size:0.9rem;">Adults</div>
-              <div style="font-size:0.75rem; color:var(--muted);">Age 13+</div>
-            </div>
-            <div class="counter-controls">
-              <button class="counter-btn" onclick="updatePax('adults', -1)">-</button>
-              <strong id="countAdults">1</strong>
-              <button class="counter-btn" onclick="updatePax('adults', 1)">+</button>
-            </div>
-          </div>
-
-          <div class="counter-box">
-            <div>
-              <div style="font-weight:600; font-size:0.9rem;">Children</div>
-              <div style="font-size:0.75rem; color:var(--muted);">12 yrs & below</div>
-            </div>
-            <div class="counter-controls">
-              <button class="counter-btn" onclick="updatePax('children', -1)">-</button>
-              <strong id="countChildren">0</strong>
-              <button class="counter-btn" onclick="updatePax('children', 1)">+</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid-3">
-          <div class="counter-box">
-            <div>
-              <div style="font-weight:600; font-size:0.85rem;">Large (28"-30")</div>
-              <div style="font-size:0.72rem; color:var(--muted);">Max 3</div>
-            </div>
-            <div class="counter-controls">
-              <button class="counter-btn" onclick="updateLuggage('large', -1)">-</button>
-              <strong id="lugLarge">0</strong>
-              <button class="counter-btn" onclick="updateLuggage('large', 1)">+</button>
-            </div>
-          </div>
-
-          <div class="counter-box">
-            <div>
-              <div style="font-weight:600; font-size:0.85rem;">Medium (24"-26")</div>
-              <div style="font-size:0.72rem; color:var(--muted);">Trunk</div>
-            </div>
-            <div class="counter-controls">
-              <button class="counter-btn" onclick="updateLuggage('medium', -1)">-</button>
-              <strong id="lugMedium">0</strong>
-              <button class="counter-btn" onclick="updateLuggage('medium', 1)">+</button>
-            </div>
-          </div>
-
-          <div class="counter-box">
-            <div>
-              <div style="font-weight:600; font-size:0.85rem;">Hand Carry</div>
-              <div style="font-size:0.72rem; color:var(--muted);">Cabin / Backpack</div>
-            </div>
-            <div class="counter-controls">
-              <button class="counter-btn" onclick="updateLuggage('small', -1)">-</button>
-              <strong id="lugSmall">0</strong>
-              <button class="counter-btn" onclick="updateLuggage('small', 1)">+</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="alert-error" id="bookingErrorBox"></div>
-
-        <div class="action-bar" style="margin-top: 16px;">
-          <button class="btn btn-secondary" onclick="switchStep(1)">← Back to Route</button>
-          <button class="btn btn-primary" onclick="openBookingPreview()">Confirm & Preview Ride</button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- ==================== PREVIEW & WHATSAPP MODAL ==================== -->
-  <div class="modal-backdrop" id="previewModal">
-    <div class="modal-card">
-      <div class="card-title">
-        <span>Booking & Fare Summary</span>
-        <button class="btn btn-secondary btn-sm" onclick="closeModal()">✕</button>
-      </div>
-      <p style="font-size:0.82rem; color:var(--muted);">Review all combined route, fare, and passenger details before sending to WhatsApp.</p>
-      <pre class="summary-box" id="whatsappPreviewText"></pre>
-      <div class="action-bar">
-        <button class="btn btn-secondary" onclick="closeModal()">Edit Details</button>
-        <button class="btn btn-secondary" onclick="copyDriverLog()">📋 Driver Log</button>
-        <button class="btn btn-whatsapp" onclick="dispatchWhatsAppBooking()">📲 Send via WhatsApp</button>
-      </div>
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 hidden bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl text-sm items-center gap-3 border border-slate-700" role="status" aria-live="polite">
+        <i class="fa-solid fa-circle-info text-indigo-400"></i>
+        <span id="toastMsg">Notification message</span>
     </div>
-  </div>
 
-  <script>
-    /* -------------------- SETTINGS, TARIFFS & STATE -------------------- */
-    const DEFAULT_SETTINGS = {
-      hereApiKey: "",
-      rateKm: 1.35,
-      minFare: 12.00,
-      urbanSurcharge: 10.00,
-      highlandSurcharge: 25.00,
-      longHaulKm: 50,
-      returnPct: 15,
-      commPct: 10,
-      flatComm: 0,
-      rounding: 1
-    };
+    <script>
+        // Application state
+        let bookingType = 'normal'; // 'normal' | 'airport'
+        let flightType = 'Arrival'; // 'Arrival' | 'Departure'
+        let currentBookingSummary = null;
+        let toastTimeoutId = null;
 
-    // Built-in Klang Valley / Selangor common Malaysian landmarks for offline autocomplete
-    const LOCAL_LANDMARKS = [
-      { label: "Kapar, Klang, Selangor", lat: 3.1377, lng: 101.3728 },
-      { label: "Klang Sentral, Meru, Klang", lat: 3.1066, lng: 101.4418 },
-      { label: "Setia City Mall, Shah Alam", lat: 3.1097, lng: 101.4596 },
-      { label: "Subang Skypark (SZB), Subang", lat: 3.1306, lng: 101.5493 },
-      { label: "KL Sentral, Kuala Lumpur", lat: 3.1342, lng: 101.6861 },
-      { label: "KLCC / Petronas Twin Towers, Kuala Lumpur", lat: 3.1579, lng: 101.7116 },
-      { label: "KLIA Terminal 1, Sepang", lat: 2.7545, lng: 101.7042 },
-      { label: "KLIA Terminal 2 (klia2), Sepang", lat: 2.7433, lng: 101.6859 },
-      { label: "Genting Highlands Resort, Pahang", lat: 3.4238, lng: 101.7932 }
-    ];
-
-    let settings = JSON.parse(localStorage.getItem("ridedirect_settings")) || { ...DEFAULT_SETTINGS };
-    let customTollTariffs = JSON.parse(localStorage.getItem("ridedirect_toll_tariffs")) || {};
-
-    const tripState = {
-      bookingType: "normal",
-      coords: { pickup: null, dropoff: null },
-      gpsActive: { pickup: false, dropoff: false },
-      stops: [],
-      routes: [],
-      selectedRouteIdx: 0,
-      pricing: {},
-      pax: { adults: 1, children: 0 },
-      luggage: { large: 0, medium: 0, small: 0 }
-    };
-
-    let acTimers = {};
-
-    /* -------------------- INITIALIZATION -------------------- */
-    function init() {
-      loadSettingsInputs();
-      updateTariffStatus();
-      const dt = new Date(Date.now() + 3600 * 1000);
-      dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
-      document.getElementById("pickupDateTime").value = dt.toISOString().slice(0, 16);
-
-      document.addEventListener("click", (e) => {
-        if (!e.target.closest(".field")) {
-          document.querySelectorAll(".autocomplete-list").forEach(el => el.classList.remove("open"));
-        }
-      });
-    }
-
-    function loadSettingsInputs() {
-      document.getElementById("cfgHereApiKey").value = settings.hereApiKey || "";
-      document.getElementById("cfgRateKm").value = settings.rateKm;
-      document.getElementById("cfgMinFare").value = settings.minFare;
-      document.getElementById("cfgUrban").value = settings.urbanSurcharge;
-      document.getElementById("cfgHighland").value = settings.highlandSurcharge;
-      document.getElementById("cfgLongHaulKm").value = settings.longHaulKm;
-      document.getElementById("cfgReturnPct").value = settings.returnPct;
-      document.getElementById("cfgCommPct").value = settings.commPct;
-      document.getElementById("cfgFlatComm").value = settings.flatComm;
-      document.getElementById("cfgRounding").value = String(settings.rounding);
-    }
-
-    function saveSettings() {
-      settings = {
-        hereApiKey: document.getElementById("cfgHereApiKey").value.trim(),
-        rateKm: parseFloat(document.getElementById("cfgRateKm").value) || DEFAULT_SETTINGS.rateKm,
-        minFare: parseFloat(document.getElementById("cfgMinFare").value) || DEFAULT_SETTINGS.minFare,
-        urbanSurcharge: parseFloat(document.getElementById("cfgUrban").value) || 0,
-        highlandSurcharge: parseFloat(document.getElementById("cfgHighland").value) || 0,
-        longHaulKm: parseFloat(document.getElementById("cfgLongHaulKm").value) || 50,
-        returnPct: parseFloat(document.getElementById("cfgReturnPct").value) || 0,
-        commPct: parseFloat(document.getElementById("cfgCommPct").value) || 0,
-        flatComm: parseFloat(document.getElementById("cfgFlatComm").value) || 0,
-        rounding: parseFloat(document.getElementById("cfgRounding").value) || 1
-      };
-      localStorage.setItem("ridedirect_settings", JSON.stringify(settings));
-      if (tripState.routes.length) recalculateFare();
-      alert("Settings saved to device.");
-    }
-
-    function resetSettings() {
-      settings = { ...DEFAULT_SETTINGS };
-      localStorage.setItem("ridedirect_settings", JSON.stringify(settings));
-      loadSettingsInputs();
-      if (tripState.routes.length) recalculateFare();
-    }
-
-    /* -------------------- TOLLGURU CSV TARIFF IMPORTER -------------------- */
-    function importTollGuruCsv(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const lines = e.target.result.split(/\r?\n/).filter(Boolean);
-        let importedCount = 0;
-        lines.slice(1).forEach(line => {
-          const cols = line.split(",").map(c => c.replace(/^"|"$/g, "").trim());
-          if (cols.length >= 2) {
-            const plazaName = cols[0];
-            const rate = parseFloat(cols[cols.length - 1].replace(/[^0-9.]/g, ""));
-            if (plazaName && !isNaN(rate)) {
-              customTollTariffs[plazaName.toLowerCase()] = rate;
-              importedCount++;
-            }
-          }
-        });
-        localStorage.setItem("ridedirect_toll_tariffs", JSON.stringify(customTollTariffs));
-        updateTariffStatus();
-        alert(`Imported ${importedCount} Class 1 toll tariff entries.`);
-      };
-      reader.readAsText(file);
-    }
-
-    function updateTariffStatus() {
-      const count = Object.keys(customTollTariffs).length;
-      document.getElementById("tollTariffStatus").textContent = count
-        ? `${count} TollGuru Class 1 plaza tariff(s) stored locally.`
-        : "No custom TollGuru CSV tariffs loaded.";
-    }
-
-    /* -------------------- ADDRESS AUTOCOMPLETE & READABLE GPS -------------------- */
-    function handleLocationInput(field) {
-      tripState.coords[field] = null;
-      if (tripState.gpsActive[field]) {
-        tripState.gpsActive[field] = false;
-        document.getElementById(field === "pickup" ? "gpsPickupBtn" : "gpsDropoffBtn").classList.remove("active");
-      }
-
-      const inputEl = document.getElementById(field === "pickup" ? "pickupInput" : "dropoffInput");
-      const query = inputEl.value.trim();
-
-      // Auto-detect Airport or Highland tags
-      const combined = (document.getElementById("pickupInput").value + " " + document.getElementById("dropoffInput").value).toLowerCase();
-      if (/\b(klia|klia2|subang airport|skypark|szb|terminal 1|terminal 2)\b/.test(combined)) {
-        syncBookingType("airport");
-      } else if (/\b(genting|cameron|fraser|bukit tinggi)\b/.test(combined)) {
-        document.getElementById("surchargeTag").value = "highland";
-      }
-
-      clearTimeout(acTimers[field]);
-      const listEl = document.getElementById(field === "pickup" ? "pickupSuggestions" : "dropoffSuggestions");
-      if (query.length < 3) {
-        listEl.classList.remove("open");
-        return;
-      }
-
-      acTimers[field] = setTimeout(() => fetchAutocomplete(field, query), 300);
-    }
-
-    async function fetchAutocomplete(field, query) {
-      const listEl = document.getElementById(field === "pickup" ? "pickupSuggestions" : "dropoffSuggestions");
-      let matches = [];
-
-      if (settings.hereApiKey) {
-        try {
-          const url = `https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(query)}&at=3.1377,101.3728&in=countryCode:MYS&limit=5&apiKey=${encodeURIComponent(settings.hereApiKey)}`;
-          const res = await fetch(url);
-          const data = await res.json();
-          matches = (data.items || [])
-            .filter(item => item.position)
-            .map(item => ({
-              label: item.address?.label || item.title,
-              lat: item.position.lat,
-              lng: item.position.lng
-            }));
-        } catch (err) {
-          console.warn("HERE autosuggest fallback:", err);
-        }
-      }
-
-      if (!matches.length) {
-        const qLower = query.toLowerCase();
-        matches = LOCAL_LANDMARKS.filter(l => l.label.toLowerCase().includes(qLower));
-      }
-
-      if (!matches.length) {
-        listEl.classList.remove("open");
-        return;
-      }
-
-      listEl.innerHTML = matches.map((m, idx) => `
-        <div class="autocomplete-item" data-idx="${idx}">${m.label}</div>
-      `).join("");
-      listEl.classList.add("open");
-
-      listEl.querySelectorAll(".autocomplete-item").forEach((el, idx) => {
-        el.onclick = () => {
-          const chosen = matches[idx];
-          document.getElementById(field === "pickup" ? "pickupInput" : "dropoffInput").value = chosen.label;
-          tripState.coords[field] = { lat: chosen.lat, lng: chosen.lng };
-          listEl.classList.remove("open");
-          handleLocationInput(field);
-          tripState.coords[field] = { lat: chosen.lat, lng: chosen.lng };
+        // Draft values preserved across mode and flight direction toggles
+        const routeDraft = {
+            normalFrom: '',
+            normalTo: '',
+            airportAddress: '',
+            selectedAirportValue: ''
         };
-      });
-    }
 
-    async function toggleGpsLocation(field) {
-      const btn = document.getElementById(field === "pickup" ? "gpsPickupBtn" : "gpsDropoffBtn");
-      const inputEl = document.getElementById(field === "pickup" ? "pickupInput" : "dropoffInput");
+        const airportLuggage = {
+            luggageLarge: 0,
+            luggageMedium: 0,
+            luggageSmall: 0
+        };
 
-      if (tripState.gpsActive[field]) {
-        tripState.gpsActive[field] = false;
-        tripState.coords[field] = null;
-        btn.classList.remove("active");
-        inputEl.value = "";
-        return;
-      }
+        const malaysianAirports = [
+            { name: "Kuala Lumpur International Airport Terminal 1 (KLIA T1)", location: "Sepang, Selangor (Departure Drop-off / Level 3 or Arrival Pick-up / Level 1)" },
+            { name: "Kuala Lumpur International Airport Terminal 2 (KLIA T2)", location: "Sepang, Selangor (Departure Gateway@KLIA2 or Arrival Pick-up Lane Bay)" },
+            { name: "Sultan Abdul Aziz Shah Airport (Subang Airport / SZB)", location: "Subang, Selangor (Main Terminal Ground Floor Pick-up/Drop-off Zone)" },
+            { name: "Penang International Airport (PEN)", location: "Bayan Lepas, Penang (Main Terminal Departure/Arrival Curb)" },
+            { name: "Langkawi International Airport (LGK)", location: "Padang Matsirat, Kedah (Main Terminal Front Entrance Curb)" },
+            { name: "Kota Kinabalu International Airport (BKI)", location: "Kota Kinabalu, Sabah (Terminal 1 Official Curb Zone)" },
+            { name: "Kuching International Airport (KCH)", location: "Kuching, Sarawak (Main Terminal Departure & Arrival Curb)" },
+            { name: "Senai International Airport (JHB)", location: "Senai, Johor (Main Terminal Ground Level Curb Zone)" }
+        ];
 
-      if (!navigator.geolocation) {
-        alert("Geolocation is not supported by this browser.");
-        return;
-      }
-
-      btn.textContent = "⏳...";
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const { latitude, longitude } = pos.coords;
-          tripState.coords[field] = { lat: latitude, lng: longitude };
-          tripState.gpsActive[field] = true;
-          btn.classList.add("active");
-          btn.textContent = "📍 GPS";
-
-          const readableAddress = await reverseGeocodeReadable(latitude, longitude);
-          inputEl.value = readableAddress;
-        },
-        (err) => {
-          btn.textContent = "📍 GPS";
-          alert("Unable to retrieve GPS location: " + err.message);
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    }
-
-    async function reverseGeocodeReadable(lat, lng) {
-      // 1. Try HERE Reverse Geocode if API key exists
-      if (settings.hereApiKey) {
-        try {
-          const res = await fetch(`https://revgeocode.search.hereapi.com/v1/revgeocode?at=${lat},${lng}&lang=en&apiKey=${encodeURIComponent(settings.hereApiKey)}`);
-          const data = await res.json();
-          if (data.items && data.items[0]?.address?.label) {
-            return data.items[0].address.label;
-          }
-        } catch (e) { /* fallback below */ }
-      }
-      // 2. Fallback to OpenStreetMap Nominatim so user never gets raw lat/lng
-      try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
-        const data = await res.json();
-        if (data.display_name) {
-          return data.display_name.split(",").slice(0, 4).join(",").trim();
+        // Format local Date as YYYY-MM-DDTHH:MM for datetime-local inputs
+        function toLocalDateTimeInputValue(date) {
+            const pad = n => String(n).padStart(2, '0');
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
         }
-      } catch (e) { /* final fallback */ }
 
-      return "Current Location (Kapar / Klang Area)";
-    }
-
-    /* -------------------- STEP NAVIGATION & SYNC -------------------- */
-    function switchStep(step) {
-      if (step === 2 && !tripState.routes.length) return;
-      document.getElementById("viewStep1").classList.toggle("active", step === 1);
-      document.getElementById("viewStep2").classList.toggle("active", step === 2);
-      document.getElementById("tabStep1").classList.toggle("active", step === 1);
-      document.getElementById("tabStep2").classList.toggle("active", step === 2);
-
-      if (step === 2) updateStep2Recap();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function syncBookingType(type) {
-      tripState.bookingType = type;
-      document.getElementById("step1BookingType").value = type;
-      document.getElementById("pillNormal").classList.toggle("active", type === "normal");
-      document.getElementById("pillAirport").classList.toggle("active", type === "airport");
-      document.getElementById("flightFieldsBox").style.display = type === "airport" ? "block" : "none";
-
-      if (type === "airport" && document.getElementById("surchargeTag").value === "none") {
-        document.getElementById("surchargeTag").value = "urban";
-      }
-      if (tripState.routes.length) recalculateFare();
-    }
-
-    /* -------------------- STOPS & HERE ROUTING + TOLLS -------------------- */
-    function addStop() {
-      tripState.stops.push("");
-      renderStops();
-    }
-
-    function removeStop(idx) {
-      tripState.stops.splice(idx, 1);
-      renderStops();
-    }
-
-    function renderStops() {
-      const container = document.getElementById("stopsContainer");
-      container.innerHTML = tripState.stops.map((val, idx) => `
-        <div class="field">
-          <label>Stop ${idx + 1}</label>
-          <div style="display:flex; gap:8px;">
-            <input type="text" value="${val.replace(/"/g, '&quot;')}" placeholder="Intermediate stop address"
-              oninput="tripState.stops[${idx}] = this.value" />
-            <button class="btn btn-secondary btn-sm" onclick="removeStop(${idx})">✕</button>
-          </div>
-        </div>
-      `).join("");
-    }
-
-    function swapLocations() {
-      const p = document.getElementById("pickupInput");
-      const d = document.getElementById("dropoffInput");
-      [p.value, d.value] = [d.value, p.value];
-      [tripState.coords.pickup, tripState.coords.dropoff] = [tripState.coords.dropoff, tripState.coords.pickup];
-      if (tripState.routes.length) calculateRoutes();
-    }
-
-    async function geocodeAddress(address) {
-      const cached = LOCAL_LANDMARKS.find(l => l.label.toLowerCase() === address.toLowerCase());
-      if (cached) return { lat: cached.lat, lng: cached.lng };
-
-      if (settings.hereApiKey) {
-        const res = await fetch(`https://geocode.search.hereapi.com/v1/geocode?q=${encodeURIComponent(address)}&in=countryCode:MYS&limit=1&apiKey=${encodeURIComponent(settings.hereApiKey)}`);
-        const data = await res.json();
-        if (data.items && data.items[0]?.position) {
-          return data.items[0].position;
+        function initApp() {
+            const nextHour = new Date(Date.now() + 60 * 60 * 1000);
+            document.getElementById('dateTime').value = toLocalDateTimeInputValue(nextHour);
+            renderRouteInputs();
+            validatePax('normal');
+            updateVehicleRecommendation();
         }
-      }
-      return null;
-    }
 
-    async function fetchRoutesFromProvider(pickup, dropoff, stops) {
-      const noteEl = document.getElementById("routingSourceNote");
+        // Capture current route inputs into routeDraft before rebuilding DOM
+        function saveCurrentRouteDraft() {
+            const fromEl = document.getElementById('fromLocation');
+            const toEl = document.getElementById('toLocation');
+            if (!fromEl || !toEl) return;
 
-      // Attempt Live HERE Routing v8 + Tolls if API key is set
-      if (settings.hereApiKey) {
-        try {
-          const origin = tripState.coords.pickup || await geocodeAddress(pickup);
-          const dest = tripState.coords.dropoff || await geocodeAddress(dropoff);
+            if (bookingType === 'normal') {
+                routeDraft.normalFrom = fromEl.value;
+                routeDraft.normalTo = toEl.value;
+            } else if (flightType === 'Arrival') {
+                routeDraft.selectedAirportValue = fromEl.value;
+                routeDraft.airportAddress = toEl.value;
+            } else {
+                routeDraft.airportAddress = fromEl.value;
+                routeDraft.selectedAirportValue = toEl.value;
+            }
+        }
 
-          if (origin && dest) {
-            let viaParams = "";
-            for (const s of stops) {
-              const viaCoord = await geocodeAddress(s);
-              if (viaCoord) viaParams += `&via=${viaCoord.lat},${viaCoord.lng}`;
+        function buildAirportOptionsHTML(selectedValue) {
+            let html = `<option value="" disabled ${!selectedValue ? 'selected' : ''}>-- Select Approved Airport --</option>`;
+            malaysianAirports.forEach(apt => {
+                const fullVal = `${apt.name} (${apt.location})`;
+                const isSelected = fullVal === selectedValue ? 'selected' : '';
+                html += `<option value="${escapeAttr(fullVal)}" ${isSelected}>${escapeHTML(apt.name)}</option>`;
+            });
+            return html;
+        }
+
+        function renderRouteInputs() {
+            const fromContainer = document.getElementById('fromInputContainer');
+            const toContainer = document.getElementById('toInputContainer');
+            const fromLabel = document.getElementById('fromLabel');
+            const toLabel = document.getElementById('toLabel');
+
+            if (bookingType === 'normal') {
+                fromLabel.innerHTML = `Pickup Location (From) <span class="text-red-500">*</span>`;
+                toLabel.innerHTML = `Drop-off Location (To) <span class="text-red-500">*</span>`;
+
+                fromContainer.innerHTML = `
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-500">
+                        <i class="fa-solid fa-location-dot"></i>
+                    </span>
+                    <input type="text" id="fromLocation" required value="${escapeAttr(routeDraft.normalFrom)}" placeholder="Enter pickup address or location"
+                           class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                `;
+                toContainer.innerHTML = `
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-rose-500">
+                        <i class="fa-solid fa-location-crosshairs"></i>
+                    </span>
+                    <input type="text" id="toLocation" required value="${escapeAttr(routeDraft.normalTo)}" placeholder="Enter destination address"
+                           class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                `;
+                return;
             }
 
-            const url = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin.lat},${origin.lng}&destination=${dest.lat},${dest.lng}${viaParams}&alternatives=2&return=summary,tolls&tolls[summaries]=total&currency=MYR&apiKey=${encodeURIComponent(settings.hereApiKey)}`;
-            const res = await fetch(url);
-            const data = await res.json();
+            const optionsHTML = buildAirportOptionsHTML(routeDraft.selectedAirportValue);
 
-            if (data.routes && data.routes.length) {
-              noteEl.textContent = "Source: Live HERE Routing v8 + Class 1 Toll Data (MYR)";
-              return data.routes.map((r, idx) => {
-                let totalMeters = 0;
-                let totalSeconds = 0;
-                let tolls = [];
+            if (flightType === 'Arrival') {
+                fromLabel.innerHTML = `Pickup Airport (From) <span class="text-red-500">*</span>`;
+                toLabel.innerHTML = `Drop-off Address (To) <span class="text-red-500">*</span>`;
 
-                r.sections.forEach(sec => {
-                  totalMeters += sec.summary?.length || 0;
-                  totalSeconds += sec.summary?.duration || 0;
-                  (sec.tolls || []).forEach(t => {
-                    const plaza = t.tollCollectionLocations?.[0]?.name || t.tollSystem || "Highway Plaza";
-                    const fareObj = t.fares?.[0]?.price;
-                    let amount = fareObj ? parseFloat(fareObj.value) : 0;
-                    // Check local TollGuru CSV override if matching plaza exists
-                    const overrideKey = Object.keys(customTollTariffs).find(k => plaza.toLowerCase().includes(k));
-                    if (overrideKey) amount = customTollTariffs[overrideKey];
-                    if (amount > 0) tolls.push({ plaza, amount });
-                  });
-                });
+                fromContainer.innerHTML = `
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-500 z-10">
+                        <i class="fa-solid fa-plane-arrival"></i>
+                    </span>
+                    <select id="fromLocation" required class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                        ${optionsHTML}
+                    </select>
+                `;
+                toContainer.innerHTML = `
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-rose-500">
+                        <i class="fa-solid fa-location-crosshairs"></i>
+                    </span>
+                    <input type="text" id="toLocation" required value="${escapeAttr(routeDraft.airportAddress)}" placeholder="Enter drop-off address (e.g. Hotel / Home)"
+                           class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                `;
+            } else {
+                fromLabel.innerHTML = `Pickup Address (From) <span class="text-red-500">*</span>`;
+                toLabel.innerHTML = `Drop-off Airport (To) <span class="text-red-500">*</span>`;
 
-                return {
-                  label: idx === 0 ? "Primary Highway Route" : `Alternative Route ${idx + 1}`,
-                  distanceKm: Math.round((totalMeters / 1000) * 10) / 10,
-                  durationMins: Math.round(totalSeconds / 60),
-                  tolls
-                };
-              });
+                fromContainer.innerHTML = `
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-emerald-500">
+                        <i class="fa-solid fa-location-dot"></i>
+                    </span>
+                    <input type="text" id="fromLocation" required value="${escapeAttr(routeDraft.airportAddress)}" placeholder="Enter pickup address (e.g. Hotel / Home)"
+                           class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all">
+                `;
+                toContainer.innerHTML = `
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-rose-500 z-10">
+                        <i class="fa-solid fa-plane-departure"></i>
+                    </span>
+                    <select id="toLocation" required class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                        ${optionsHTML}
+                    </select>
+                `;
             }
-          }
-        } catch (err) {
-          console.warn("HERE Routing error, using offline estimator:", err);
         }
-      }
 
-      // Offline Fallback Estimator (works without API key)
-      noteEl.textContent = "Source: Offline Distance & Tariff Estimator (Add HERE API key in settings for live gantry routing)";
-      const baseKm = Math.max(8, Math.round(((pickup.length + dropoff.length) * 1.65 + stops.length * 6) * 10) / 10);
-      return [
-        {
-          label: "Shortest Route (WCE / NKVE)",
-          distanceKm: baseKm,
-          durationMins: Math.round(baseKm * 1.05),
-          tolls: [
-            { plaza: "Bukit Raja / WCE Plaza", amount: customTollTariffs["bukit raja"] ?? 2.30 },
-            { plaza: "Mainline Highway Plaza", amount: 3.10 }
-          ]
-        },
-        {
-          label: "Alternative Highway Route (ELITE / PLUS)",
-          distanceKm: Math.round((baseKm * 1.14) * 10) / 10,
-          durationMins: Math.round(baseKm * 0.95),
-          tolls: [
-            { plaza: "Bukit Raja Plaza", amount: 2.30 },
-            { plaza: "Ebor / Subang Plaza", amount: 1.90 },
-            { plaza: "KLIA / Mainline Plaza", amount: 3.20 }
-          ]
-        },
-        {
-          label: "Toll-Free / Federal Route",
-          distanceKm: Math.round((baseKm * 1.22) * 10) / 10,
-          durationMins: Math.round(baseKm * 1.32),
-          tolls: []
+        function switchBookingType(type) {
+            if (type === bookingType) return;
+            saveCurrentRouteDraft();
+            bookingType = type;
+
+            const tabNormal = document.getElementById('tab-normal');
+            const tabAirport = document.getElementById('tab-airport');
+            const normalFields = document.getElementById('normalFields');
+            const airportFields = document.getElementById('airportFields');
+
+            const activeClass = "tab-btn flex-1 py-3 px-4 rounded-xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2.5 bg-white text-indigo-600 shadow-sm";
+            const inactiveClass = "tab-btn flex-1 py-3 px-4 rounded-xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2.5 text-slate-500 hover:text-slate-700";
+
+            if (type === 'normal') {
+                tabNormal.className = activeClass;
+                tabAirport.className = inactiveClass;
+                tabNormal.setAttribute('aria-selected', 'true');
+                tabAirport.setAttribute('aria-selected', 'false');
+                normalFields.classList.remove('hidden');
+                airportFields.classList.add('hidden');
+            } else {
+                tabAirport.className = activeClass;
+                tabNormal.className = inactiveClass;
+                tabAirport.setAttribute('aria-selected', 'true');
+                tabNormal.setAttribute('aria-selected', 'false');
+                airportFields.classList.remove('hidden');
+                normalFields.classList.add('hidden');
+            }
+
+            renderRouteInputs();
+            validatePax(type);
         }
-      ];
-    }
 
-    async function calculateRoutes() {
-      const pickup = document.getElementById("pickupInput").value.trim();
-      const dropoff = document.getElementById("dropoffInput").value.trim();
-      if (!pickup || !dropoff) {
-        alert("Please enter both Pickup and Drop-off locations.");
-        return;
-      }
+        function setFlightType(type) {
+            if (type === flightType) return;
+            if (bookingType === 'airport') {
+                saveCurrentRouteDraft();
+            }
+            flightType = type;
 
-      const btn = document.getElementById("calcBtn");
-      btn.textContent = "Fetching Routes & Tolls...";
-      btn.disabled = true;
+            const btnArr = document.getElementById('btn-arrival');
+            const btnDep = document.getElementById('btn-departure');
+            const activeBtn = "py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white text-indigo-600 shadow-sm flex items-center justify-center gap-1.5";
+            const inactiveBtn = "py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 flex items-center justify-center gap-1.5";
 
-      try {
-        const validStops = tripState.stops.map(s => s.trim()).filter(Boolean);
-        const routes = await fetchRoutesFromProvider(pickup, dropoff, validStops);
-        routes.sort((a, b) => a.distanceKm - b.distanceKm);
+            btnArr.className = type === 'Arrival' ? activeBtn : inactiveBtn;
+            btnDep.className = type === 'Departure' ? activeBtn : inactiveBtn;
 
-        tripState.routes = routes;
-        tripState.selectedRouteIdx = 0;
-        renderRouteCards();
-        recalculateFare();
+            if (bookingType === 'airport') {
+                renderRouteInputs();
+            }
+        }
 
-        document.getElementById("breakdownCard").style.display = "block";
-        document.getElementById("tabStep2").disabled = false;
-      } finally {
-        btn.textContent = "Calculate Routes & Class 1 Tolls";
-        btn.disabled = false;
-      }
-    }
+        function adjustLuggage(id, delta) {
+            const current = airportLuggage[id];
+            const next = current + delta;
 
-    function renderRouteCards() {
-      const container = document.getElementById("routeOptionsContainer");
-      container.innerHTML = tripState.routes.map((r, i) => {
-        const tollSum = r.tolls.reduce((acc, t) => acc + t.amount, 0);
-        return `
-          <div class="route-card ${i === tripState.selectedRouteIdx ? 'selected' : ''}" onclick="selectRoute(${i})">
-            <div class="route-card-header">
-              <span>Route ${i + 1}</span>
-              <span>${r.distanceKm.toFixed(1)} km</span>
-            </div>
-            <div style="font-size:0.82rem; font-weight:600; margin-bottom:4px;">${r.label}</div>
-            <div class="route-meta">~${r.durationMins} mins · Tolls: RM ${tollSum.toFixed(2)}</div>
-          </div>
-        `;
-      }).join("");
-    }
+            if (next < 0) return;
+            if (id === 'luggageLarge' && next > 3) {
+                showToast("Maximum 3 Large Check-in bags allowed for sedan boot space.");
+                return;
+            }
 
-    function selectRoute(idx) {
-      tripState.selectedRouteIdx = idx;
-      renderRouteCards();
-      recalculateFare();
-    }
+            airportLuggage[id] = next;
+            document.getElementById(id).innerText = next;
+            updateVehicleRecommendation();
+        }
 
-    /* -------------------- FARE & COMMISSION MATH -------------------- */
-    function roundFare(val, step) {
-      return Math.round(val / step) * step;
-    }
+        function resetLuggage() {
+            airportLuggage.luggageLarge = 0;
+            airportLuggage.luggageMedium = 0;
+            airportLuggage.luggageSmall = 0;
+            document.getElementById('luggageLarge').innerText = '0';
+            document.getElementById('luggageMedium').innerText = '0';
+            document.getElementById('luggageSmall').innerText = '0';
+            updateVehicleRecommendation();
+        }
 
-    function recalculateFare() {
-      const route = tripState.routes[tripState.selectedRouteIdx];
-      if (!route) return;
+        function updateVehicleRecommendation() {
+            const box = document.getElementById('vehicleRecommendation');
+            const content = document.getElementById('vehicleRecContent');
+            const totalChecked = airportLuggage.luggageLarge + airportLuggage.luggageMedium;
+            const heavyLoad = airportLuggage.luggageLarge >= 3 || totalChecked >= 4;
 
-      const rawDistanceFare = Math.max(settings.minFare, route.distanceKm * settings.rateKm);
-      const tag = document.getElementById("surchargeTag").value;
-      const surcharge = tag === "urban" ? settings.urbanSurcharge : tag === "highland" ? settings.highlandSurcharge : 0;
+            if (heavyLoad) {
+                box.className = "p-3.5 rounded-xl border text-xs sm:text-sm flex items-center gap-3 transition-all bg-amber-50 border-amber-300 text-amber-950";
+                content.innerHTML = `
+                    <span class="font-bold block">Heavy Luggage Notice — Perodua Bezza 1.0G (QS9529Y):</span>
+                    <span>Sedan boot space is tight with ${airportLuggage.luggageLarge} Large and ${airportLuggage.luggageMedium} Medium bag(s). Confirm boot fit or consider cabin overflow/MPV if needed.</span>
+                `;
+            } else {
+                box.className = "p-3.5 rounded-xl border text-xs sm:text-sm flex items-center gap-3 transition-all bg-indigo-50 border-indigo-200 text-indigo-900";
+                content.innerHTML = `
+                    <span class="font-bold block">Assigned Vehicle:</span>
+                    <span>Perodua Bezza 1.0G Sedan (White) - QS9529Y</span>
+                `;
+            }
+        }
 
-      const excessKm = Math.max(0, route.distanceKm - settings.longHaulKm);
-      const returnContrib = excessKm * settings.rateKm * (settings.returnPct / 100);
+        function validatePax(mode) {
+            const isNormal = mode === 'normal';
+            const adults = parseInt(document.getElementById(isNormal ? 'normalAdults' : 'airportAdults').value, 10);
+            const children = parseInt(document.getElementById(isNormal ? 'normalChildren' : 'airportChildren').value, 10);
+            const warningEl = document.getElementById(isNormal ? 'normalWarning' : 'airportWarning');
+            const warningText = document.getElementById(isNormal ? 'normalWarningText' : 'airportWarningText');
+            const submitBtn = document.getElementById('submitBtn');
 
-      const transportFare = rawDistanceFare + surcharge + returnContrib;
-      const tollTotal = route.tolls.reduce((sum, t) => sum + t.amount, 0);
-      const exactTotal = transportFare + tollTotal;
-      const quoted = roundFare(exactTotal, settings.rounding);
+            let message = "";
+            if (adults === 3 && children > 0) {
+                message = "Sedan limit exceeded: Maximum 3 Adults allowed with no children (OR up to 2 Adults + 2 Children max).";
+            }
 
-      const adminComm = (transportFare * (settings.commPct / 100)) + settings.flatComm;
-      const driverNet = quoted - adminComm - tollTotal;
+            if (message) {
+                warningEl.classList.remove('hidden');
+                warningText.innerText = message;
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                warningEl.classList.add('hidden');
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
 
-      tripState.pricing = {
-        distanceKm: route.distanceKm,
-        durationMins: route.durationMins,
-        routeLabel: route.label,
-        tolls: route.tolls,
-        tollTotal,
-        rawDistanceFare,
-        surcharge,
-        returnContrib,
-        transportFare,
-        quoted,
-        adminComm,
-        driverNet
-      };
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
 
-      document.getElementById("tollSequenceLabel").textContent = `${route.tolls.length} toll charge(s)`;
-      document.getElementById("tollSequenceList").textContent = route.tolls.length
-        ? "Tolls: " + route.tolls.map(t => `${t.plaza} (RM ${t.amount.toFixed(2)})`).join(" → ")
-        : "No highway tolls detected along this route.";
+            if (toastTimeoutId) {
+                clearTimeout(toastTimeoutId);
+            }
+            toastTimeoutId = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+                toastTimeoutId = null;
+            }, 3000);
+        }
 
-      document.getElementById("bdDistance").textContent = `RM ${rawDistanceFare.toFixed(2)}`;
-      document.getElementById("bdSurcharge").textContent = `RM ${surcharge.toFixed(2)}`;
-      document.getElementById("bdReturn").textContent = `RM ${returnContrib.toFixed(2)}`;
-      document.getElementById("bdTransport").textContent = `RM ${transportFare.toFixed(2)}`;
-      document.getElementById("bdTolls").textContent = `RM ${tollTotal.toFixed(2)}`;
-      document.getElementById("bdQuoted").textContent = `RM ${quoted.toFixed(2)}`;
-      document.getElementById("bdComm").textContent = `-RM ${adminComm.toFixed(2)}`;
-      document.getElementById("bdOutlay").textContent = `-RM ${tollTotal.toFixed(2)}`;
-      document.getElementById("bdDriverNet").textContent = `RM ${driverNet.toFixed(2)}`;
+        function generateBookingRef() {
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            return `RD-${rand}`;
+        }
 
-      document.getElementById("liveFarePill").textContent = `RM ${quoted.toFixed(2)} · ${route.distanceKm.toFixed(1)} km`;
-    }
+        function handleBookingSubmit(event) {
+            event.preventDefault();
+            validatePax(bookingType);
+            if (document.getElementById('submitBtn').disabled) return;
 
-    function updateStep2Recap() {
-      const pickup = document.getElementById("pickupInput").value.trim();
-      const dropoff = document.getElementById("dropoffInput").value.trim();
-      const stops = tripState.stops.map(s => s.trim()).filter(Boolean);
-      const path = [pickup, ...stops, dropoff].join(" → ");
-      const p = tripState.pricing;
+            const name = document.getElementById('paxName').value.trim();
+            const phone = document.getElementById('phoneNum').value.trim();
+            const from = document.getElementById('fromLocation').value.trim();
+            const to = document.getElementById('toLocation').value.trim();
+            const dateTimeRaw = document.getElementById('dateTime').value;
 
-      document.getElementById("recapRouteText").textContent = path;
-      document.getElementById("recapFareMeta").textContent =
-        `Quoted: RM ${p.quoted.toFixed(2)} (incl. est. RM ${p.tollTotal.toFixed(2)} tolls) · ${p.distanceKm.toFixed(1)} km (~${p.durationMins} mins)`;
-    }
+            if (!from || !to) {
+                showToast("Please complete both pickup and drop-off locations.");
+                return;
+            }
 
-    /* -------------------- STEP 2 CAPACITY & LUGGAGE RULES -------------------- */
-    function updatePax(type, delta) {
-      const next = tripState.pax[type] + delta;
-      if (type === "adults" && (next < 1 || next > 3)) return;
-      if (type === "children" && (next < 0 || next > 2)) return;
-      tripState.pax[type] = next;
-      document.getElementById("countAdults").textContent = tripState.pax.adults;
-      document.getElementById("countChildren").textContent = tripState.pax.children;
-      validateBezzaCapacity();
-    }
+            const parsedDate = new Date(dateTimeRaw);
+            const formattedDate = Number.isNaN(parsedDate.getTime())
+                ? dateTimeRaw
+                : parsedDate.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
-    function updateLuggage(size, delta) {
-      const next = tripState.luggage[size] + delta;
-      if (next < 0) return;
-      if (size === "large" && next > 3) return;
-      tripState.luggage[size] = next;
-      document.getElementById("lugLarge").textContent = tripState.luggage.large;
-      document.getElementById("lugMedium").textContent = tripState.luggage.medium;
-      document.getElementById("lugSmall").textContent = tripState.luggage.small;
-      validateBezzaCapacity();
-    }
+            const bookingRef = generateBookingRef();
 
-    function validateBezzaCapacity() {
-      const { adults, children } = tripState.pax;
-      const validPax = (adults <= 3 && children === 0) || (adults <= 2 && children <= 2);
-      const errBox = document.getElementById("bookingErrorBox");
-      if (!validPax) {
-        errBox.style.display = "block";
-        errBox.textContent = "Perodua Bezza capacity exceeded: Maximum 3 Adults (no children) OR 2 Adults + 2 Children allowed.";
-        return false;
-      }
-      errBox.style.display = "none";
-      return true;
-    }
+            currentBookingSummary = {
+                ref: bookingRef,
+                name,
+                phone,
+                from,
+                to,
+                dateTimeFormatted: formattedDate,
+                type: bookingType
+            };
 
-    /* -------------------- WHATSAPP & DRIVER LOG FORMATTERS -------------------- */
-    function buildUnifiedBookingText() {
-      const pickup = document.getElementById("pickupInput").value.trim();
-      const dropoff = document.getElementById("dropoffInput").value.trim();
-      const stops = tripState.stops.map(s => s.trim()).filter(Boolean);
-      const name = document.getElementById("paxName").value.trim();
-      const phone = document.getElementById("paxPhone").value.trim();
-      const rawDt = document.getElementById("pickupDateTime").value;
-      const formattedDt = rawDt ? new Date(rawDt).toLocaleString("en-MY", { dateStyle: "medium", timeStyle: "short" }) : "-";
-      const p = tripState.pricing;
+            let detailsHTML = `
+                <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 mb-4 space-y-2">
+                    <div class="flex justify-between items-center border-b border-indigo-100/60 pb-2 gap-2">
+                        <span class="text-xs font-bold uppercase text-indigo-600">Booking Type (${escapeHTML(bookingRef)})</span>
+                        <span class="font-bold text-indigo-900 bg-indigo-100 px-2.5 py-0.5 rounded-full text-xs">
+                            ${bookingType === 'normal' ? 'Normal Sedan Booking' : 'Airport Transfer'}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+                        <div><span class="text-slate-400 block">Passenger Name</span><span class="font-semibold text-slate-800">${escapeHTML(name)}</span></div>
+                        <div><span class="text-slate-400 block">Contact Phone</span><span class="font-semibold text-slate-800">${escapeHTML(phone)}</span></div>
+                    </div>
+                </div>
 
-      let serviceHeader = tripState.bookingType === "airport"
-        ? `Airport Transfer (${document.getElementById("flightType").value}${document.getElementById("flightNumber").value.trim() ? " - " + document.getElementById("flightNumber").value.trim() : ""})`
-        : "Normal Booking";
+                <div class="bg-amber-50 p-3 rounded-xl border border-amber-200 text-xs mb-4">
+                    <span class="font-bold text-amber-900 block">Driver Information:</span>
+                    <span class="text-amber-800">Zulkifly Bin Ilias | <strong>Perodua Bezza 1.0G (White)</strong> | Plate: <strong class="bg-slate-900 text-amber-300 px-1.5 py-0.5 rounded text-[11px]">QS9529Y</strong></span>
+                </div>
 
-      const stopsLine = stops.length ? `\n• Stops: ${stops.join(" → ")}` : "";
-      const lugParts = [];
-      if (tripState.luggage.large) lugParts.push(`${tripState.luggage.large} Large`);
-      if (tripState.luggage.medium) lugParts.push(`${tripState.luggage.medium} Medium`);
-      if (tripState.luggage.small) lugParts.push(`${tripState.luggage.small} Hand Carry`);
+                <div class="space-y-3">
+                    <div class="flex items-start gap-3">
+                        <i class="fa-solid fa-circle text-emerald-500 text-xs mt-1.5"></i>
+                        <div>
+                            <span class="text-xs font-bold text-slate-400 block uppercase">Pickup Location ${bookingType === 'airport' && flightType === 'Arrival' ? '(Airport Approved Zone)' : ''}</span>
+                            <span class="font-medium text-slate-800">${escapeHTML(from)}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <i class="fa-solid fa-location-dot text-rose-500 text-xs mt-1.5"></i>
+                        <div>
+                            <span class="text-xs font-bold text-slate-400 block uppercase">Drop-off Location ${bookingType === 'airport' && flightType === 'Departure' ? '(Airport Approved Zone)' : ''}</span>
+                            <span class="font-medium text-slate-800">${escapeHTML(to)}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <i class="fa-regular fa-clock text-indigo-500 text-xs mt-1.5"></i>
+                        <div>
+                            <span class="text-xs font-bold text-slate-400 block uppercase">Date & Time</span>
+                            <span class="font-medium text-slate-800">${escapeHTML(formattedDate)}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
 
-      return `*RIDEDIRECT E-HAILING BOOKING*
---------------------------------
-*Service:* ${serviceHeader}
-*Date & Time:* ${formattedDt}
+            if (bookingType === 'normal') {
+                const adults = document.getElementById('normalAdults').value;
+                const children = document.getElementById('normalChildren').value;
+                currentBookingSummary.adults = adults;
+                currentBookingSummary.children = children;
 
-*Passenger:* ${name} (${phone})
-*Pax:* ${tripState.pax.adults} Adult(s), ${tripState.pax.children} Child(ren)
-*Luggage:* ${lugParts.length ? lugParts.join(", ") : "None"}
+                detailsHTML += `
+                    <div class="mt-4 pt-4 border-t border-slate-200">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase mb-2">Passenger Composition</h4>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="bg-slate-100 text-slate-700 px-3 py-1 rounded-lg text-xs font-medium">${adults} Adult(s)</span>
+                            <span class="bg-slate-100 text-slate-700 px-3 py-1 rounded-lg text-xs font-medium">${children} Child(ren) <span class="text-[10px] text-emerald-700 font-bold">(12 yrs & below)</span></span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                const flightNo = document.getElementById('flightNum').value.trim().toUpperCase() || 'N/A';
+                const adults = document.getElementById('airportAdults').value;
+                const children = document.getElementById('airportChildren').value;
 
-*Route Details:*
-• From: ${pickup}${stopsLine}
-• To: ${dropoff}
-• Est. Distance / Time: ${p.distanceKm.toFixed(1)} km (~${p.durationMins} mins)
+                currentBookingSummary.flightType = flightType;
+                currentBookingSummary.flightNo = flightNo;
+                currentBookingSummary.adults = adults;
+                currentBookingSummary.children = children;
+                currentBookingSummary.luggageLarge = airportLuggage.luggageLarge;
+                currentBookingSummary.luggageMedium = airportLuggage.luggageMedium;
+                currentBookingSummary.luggageSmall = airportLuggage.luggageSmall;
 
-*Fare Summary:*
-• Quoted Fare: *RM ${p.quoted.toFixed(2)}* (incl. est. RM ${p.tollTotal.toFixed(2)} Class 1 tolls)
-• Note: Indicative estimate; final toll charges follow actual TnG/RFID deductions.
+                detailsHTML += `
+                    <div class="mt-4 pt-4 border-t border-slate-200 space-y-3">
+                        <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+                            <div>
+                                <span class="text-slate-400 block">Flight Direction</span>
+                                <span class="font-bold text-indigo-600">${escapeHTML(flightType)}</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block">Flight Number</span>
+                                <span class="font-bold text-slate-800">${escapeHTML(flightNo)}</span>
+                            </div>
+                        </div>
 
-*Assigned Driver & Vehicle:*
-Zulkifly Bin Ilias | Perodua Bezza 1.0G (White) - QS9529Y`;
-    }
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-400 uppercase mb-1.5">Passenger Breakdown</h4>
+                            <div class="flex flex-wrap gap-2 text-xs">
+                                <span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium">${adults} Adult(s)</span>
+                                <span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium">${children} Child(ren) <span class="text-[10px] text-emerald-700 font-bold">(12 yrs & below)</span></span>
+                            </div>
+                        </div>
 
-    function sendQuickQuoteWhatsApp() {
-      const pickup = document.getElementById("pickupInput").value.trim();
-      const dropoff = document.getElementById("dropoffInput").value.trim();
-      const p = tripState.pricing;
-      const msg = `*RIDEDIRECT FARE QUOTATION*
-• From: ${pickup}
-• To: ${dropoff}
-• Distance / Est. Time: ${p.distanceKm.toFixed(1)} km (~${p.durationMins} mins)
-• Est. Class 1 Tolls: RM ${p.tollTotal.toFixed(2)}
-• *Total Quoted Fare: RM ${p.quoted.toFixed(2)}*
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-400 uppercase mb-1.5">Luggage Details</h4>
+                            <div class="flex flex-wrap gap-2 text-xs">
+                                <span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium">Large (28"-30"): ${airportLuggage.luggageLarge}</span>
+                                <span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium">Medium (24"-26"): ${airportLuggage.luggageMedium}</span>
+                                <span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg font-medium">Hand Carry: ${airportLuggage.luggageSmall}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
 
-_Indicative estimate. Reply to confirm booking details._`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
-    }
+            document.getElementById('modalBody').innerHTML = detailsHTML;
+            const modal = document.getElementById('summaryModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
 
-    function copyDriverLog() {
-      const p = tripState.pricing;
-      const pickup = document.getElementById("pickupInput").value.trim();
-      const dropoff = document.getElementById("dropoffInput").value.trim();
-      const log = `DRIVER LOG | ${pickup} -> ${dropoff} | ${p.distanceKm.toFixed(1)}km | Quote: RM${p.quoted.toFixed(2)} | Comm: RM${p.adminComm.toFixed(2)} | Tolls: RM${p.tollTotal.toFixed(2)} | Net: RM${p.driverNet.toFixed(2)}`;
-      navigator.clipboard.writeText(log);
-      alert("Driver log copied to clipboard.");
-    }
+        function closeModal() {
+            const modal = document.getElementById('summaryModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
 
-    function openBookingPreview() {
-      const name = document.getElementById("paxName").value.trim();
-      const phone = document.getElementById("paxPhone").value.trim();
-      const dt = document.getElementById("pickupDateTime").value;
-      const errBox = document.getElementById("bookingErrorBox");
+        // Send formatted summary payload to WhatsApp (60108988182) without driver details
+        function sendToWhatsApp() {
+            if (!currentBookingSummary) return;
+            const targetPhone = "60108988182";
+            const s = currentBookingSummary;
 
-      if (!name || !phone || !dt) {
-        errBox.style.display = "block";
-        errBox.textContent = "Please fill in Passenger Name, Phone Number, and Pickup Date & Time.";
-        return;
-      }
-      if (!validateBezzaCapacity()) return;
+            let msg = `*NEW E-HAILING BOOKING REQUEST (${s.ref})*\n`;
+            msg += `------------------------------------\n`;
+            msg += `*Booking Type:* ${s.type === 'normal' ? 'Normal Sedan Booking' : 'Airport Transfer (' + s.flightType + ')'}\n`;
+            msg += `*Passenger Name:* ${s.name}\n`;
+            msg += `*Contact:* ${s.phone}\n`;
+            msg += `*Pickup:* ${s.from}\n`;
+            msg += `*Drop-off:* ${s.to}\n`;
+            msg += `*Date & Time:* ${s.dateTimeFormatted}\n`;
+            msg += `------------------------------------\n`;
+            msg += `*Passengers:* ${s.adults} Adult(s), ${s.children} Child(ren) (12 yrs & below)\n`;
 
-      document.getElementById("whatsappPreviewText").textContent = buildUnifiedBookingText();
-      document.getElementById("previewModal").classList.add("open");
-    }
+            if (s.type === 'airport') {
+                msg += `*Flight No:* ${s.flightNo}\n`;
+                msg += `*Luggage:* ${s.luggageLarge} Large, ${s.luggageMedium} Medium, ${s.luggageSmall} Small\n`;
+            }
 
-    function closeModal() {
-      document.getElementById("previewModal").classList.remove("open");
-    }
+            const waUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(msg)}`;
+            window.open(waUrl, '_blank', 'noopener,noreferrer');
+            resetLuggage();
+            closeModal();
+            showToast(`Opening WhatsApp for booking ${s.ref}...`);
+        }
 
-    function dispatchWhatsAppBooking() {
-      const text = buildUnifiedBookingText();
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
-    }
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>'"]/g,
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag] || tag)
+            );
+        }
 
-    init();
-  </script>
+        function escapeAttr(str) {
+            return escapeHTML(str);
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
 </body>
 </html>
