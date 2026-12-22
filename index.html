@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.9.1">
+<meta name="application-version" content="7.9.2">
 <meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
 <title>Rideshare MY Booking</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
@@ -877,7 +877,7 @@
     .share-actions {grid-template-columns:1fr}
   }
 
-  /* v7.9.1 consolidated booking */
+  /* v7.9.2 consolidated booking */
   .mode-tabs,.booking-tabs,.flight-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
   .mode-tabs button,.booking-tabs button,.flight-tabs button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
   .mode-tabs button.active,.booking-tabs button.active,.flight-tabs button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
@@ -897,6 +897,7 @@
   .bk-field label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#777;margin-bottom:4px}
   .bk-field input,.bk-field select{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:#f9f9f9;font-size:14px}
   .bk-full{grid-column:1/-1}
+  .route-label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#777;margin:0 0 4px}
   .bk-note{background:#faf5fc;border:1px solid #e8d5f2;border-radius:10px;padding:9px 11px;font-size:12px;color:#555;margin:8px 0}
   .bk-warn{display:none;background:#fdecea;border:1px solid #ef9a9a;color:#b71c1c;border-radius:10px;padding:9px 11px;font-size:12.5px;margin:8px 0}
   .lug-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -929,7 +930,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">CONSOLIDATED v7.9.1 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">CONSOLIDATED v7.9.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -950,17 +951,14 @@
         <div class="bk-field"><label for="paxName">Full name *</label><input id="paxName" autocomplete="name" placeholder="Your name"></div>
         <div class="bk-field"><label for="phoneNum">Phone *</label><input id="phoneNum" type="tel" autocomplete="tel" placeholder="+60 12-345 6789"></div>
         <div class="bk-field bk-full"><label for="dateTime">Date &amp; time *</label><input id="dateTime" type="datetime-local"></div>
-        <div class="bk-field bk-full" id="airport-select-wrap">
-          <label for="airportSelect">Airport (only for airport transfer)</label>
-          <select id="airportSelect"><option value="">-- Not an airport trip / select airport --</option></select>
-        </div>
       </div>
     </section>
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
 
     <div class="routing-wrapper">
+      <label class="route-label" for="pickup">Pickup from *</label>
       <div class="input-container">
-        <input class="location-input" type="text" id="pickup" placeholder="Enter Pickup Location (e.g. Setia Alam, KLCC)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
+        <input class="location-input" type="text" id="pickup" placeholder="Pickup from (e.g. Setia Alam, KLCC, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
         <div class="action-group">
           <button class="icon-btn" id="current-loc-btn" title="Use current location" aria-label="Use current location">🎯</button>
           <button class="icon-btn clear-btn" id="clear-pickup" title="Clear pickup" aria-label="Clear pickup">&times;</button>
@@ -975,8 +973,9 @@
         <button class="add-stop-btn" id="add-via-btn" type="button" title="Add intermediate stop">+ Add Stop</button>
       </div>
 
+      <label class="route-label" for="dropoff">To destination *</label>
       <div class="input-container">
-        <input class="location-input" type="text" id="dropoff" placeholder="Enter Drop-off Location (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
+        <input class="location-input" type="text" id="dropoff" placeholder="To destination (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
         <div class="action-group">
           <button class="icon-btn clear-btn" id="clear-dropoff" title="Clear drop-off" aria-label="Clear drop-off">&times;</button>
         </div>
@@ -995,12 +994,8 @@
       </div>
       <div class="bk-note">Perodua Bezza capacity: max <b>3 adults</b>, or <b>2 adults + 2 children</b>.</div>
       <div class="bk-warn" id="bk-pax-warn"></div>
-      <div class="bk-note">✈️ <b>Airport transfer?</b> Fill in below. Leave blank for normal booking.</div>
+      <div class="bk-note">✈️ <b>Airport transfer?</b> Just type the airport in Pickup from / To destination above, and fill in below.</div>
       <div id="airport-fields">
-        <div class="flight-tabs">
-          <button type="button" id="btn-arrival" class="active">🛬 Arrival</button>
-          <button type="button" id="btn-departure">🛫 Departure</button>
-        </div>
         <div class="bk-grid"><div class="bk-field bk-full"><label for="flightNum">Flight number (optional)</label>
           <input id="flightNum" placeholder="e.g. MH360 / AK512" style="text-transform:uppercase"></div></div>
         <div class="lug-grid">
@@ -1566,7 +1561,7 @@
   }
 
   const state = {
-    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.1: customers always get published rates
+    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.2: customers always get published rates
     pickup: null,
     dropoff: null,
     vias: [],
@@ -3608,20 +3603,10 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
 
-  /* ===== v7.9.1 consolidated customer booking (from RideDirect form) ===== */
+  /* ===== v7.9.2 consolidated customer booking (from RideDirect form) ===== */
   const DRIVER_WHATSAPP = '60108988182';
-  const booking = { ref:'', flightType:'Arrival',
+  const booking = { ref:'',
     luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
-  const AIRPORTS = [
-    ['Kuala Lumpur International Airport Terminal 1 (KLIA T1)',2.7456,101.7099],
-    ['Kuala Lumpur International Airport Terminal 2 (KLIA T2)',2.7433,101.6869],
-    ['Sultan Abdul Aziz Shah Airport (Subang / SZB)',3.1306,101.5490],
-    ['Penang International Airport (PEN)',5.2971,100.2769],
-    ['Langkawi International Airport (LGK)',6.3297,99.7287],
-    ['Kota Kinabalu International Airport (BKI)',5.9372,116.0512],
-    ['Kuching International Airport (KCH)',1.4847,110.3469],
-    ['Senai International Airport (JHB)',1.6413,103.6699]
-  ];
   const bkToast = msg => { const t=$('bk-toast'); t.textContent=msg; t.style.display='block';
     clearTimeout(bkToast._h); bkToast._h=setTimeout(()=>t.style.display='none',4200); };
   function setMode(mode, lock=false){
@@ -3642,28 +3627,14 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
   $('dateTime').addEventListener('change',()=>{ if(state.pickup&&state.dropoff) fetchRoutes(); });
   $('bkAdults').onchange = paxValid; $('bkChildren').onchange = paxValid;
+  const AIRPORT_RE=/airport|klia|terminal\s*[12]|\b(SZB|PEN|LGK|BKI|KCH|JHB)\b/i;
   function isAirportTrip(){
-    return !!$('airportSelect').value || !!$('flightNum').value.trim();
+    return !!$('flightNum').value.trim() ||
+      AIRPORT_RE.test(state.pickup?.title||'') || AIRPORT_RE.test(state.dropoff?.title||'');
   }
-  function setFlightType(ft){
-    booking.flightType=ft;
-    $('btn-arrival').classList.toggle('active',ft==='Arrival');
-    $('btn-departure').classList.toggle('active',ft==='Departure');
-    $('airportSelect').value='';
+  function flightDirection(){
+    return AIRPORT_RE.test(state.pickup?.title||'') ? 'Arrival' : 'Departure';
   }
-  $('btn-arrival').onclick=()=>setFlightType('Arrival');
-  $('btn-departure').onclick=()=>setFlightType('Departure');
-  AIRPORTS.forEach(([name],i)=>{ const o=document.createElement('option');
-    o.value=String(i); o.textContent=name; $('airportSelect').appendChild(o); });
-  $('airportSelect').onchange = e => {
-    const apt=AIRPORTS[+e.target.value]; invalidateFare(); if(!apt) return;
-    const place={ title:apt[0], lat:apt[1], lng:apt[2] };
-    if(booking.flightType==='Arrival'){ state.pickup=place; $('pickup').value=apt[0]; }
-    else { state.dropoff=place; $('dropoff').value=apt[0]; }
-    syncInputStates();
-    if(state.pickup && state.dropoff) fetchRoutes();
-    else bkToast('Airport set. Now select the other end from the suggestions.');
-  };
   document.querySelectorAll('[data-lug]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.lug, next=booking.luggage[id]+(+b.dataset.d);
     if(id==='luggageLarge' && next>3){ bkToast('Maximum 3 large check-in bags for sedan boot space.'); return; }
@@ -3682,7 +3653,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
     const d=bookingData(), rt=d.rt;
     const vias=state.vias.filter(v=>v.lat!=null&&v.lng!=null);
     let m=`*NEW E-HAILING BOOKING REQUEST*\n------------------------------------\n`;
-    m+=`*Booking Ref:* ${booking.ref}\n*Booking Type:* ${!isAirportTrip()?'Normal Sedan Booking':'Airport Transfer ('+booking.flightType+')'}\n`;
+    m+=`*Booking Ref:* ${booking.ref}\n*Booking Type:* ${!isAirportTrip()?'Normal Sedan Booking':'Airport Transfer ('+flightDirection()+')'}\n`;
     m+=`*Passenger Name:* ${d.name}\n*Contact:* ${d.phone}\n`;
     m+=`*Pickup:* ${state.pickup.title}\n`;
     if(vias.length) m+=`*Stops:* ${vias.map((v,i)=>`(${i+1}) ${v.title}`).join(' → ')}\n`;
@@ -3706,7 +3677,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
     if(!state.pickup||!state.dropoff||!d.rt)
       return bkToast('Select pickup and drop-off from the suggestions so the fare can calculate.');
     booking.ref = 'RD-' + new Date($('dateTime').value).toISOString().slice(2,10).replace(/-/g,'') + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
-    const rows=[['Booking ref',booking.ref],['Type',!isAirportTrip()?'Normal Booking':'Airport Transfer ('+booking.flightType+')'],
+    const rows=[['Booking ref',booking.ref],['Type',!isAirportTrip()?'Normal Booking':'Airport Transfer ('+flightDirection()+')'],
       ['Name',d.name],['Phone',d.phone],['Pickup',state.pickup.title],
       ['Drop-off',state.dropoff.title],['Date & time',d.when],
       ['Passengers',`${d.adults} adult(s), ${d.children} child(ren)`]];
@@ -3726,20 +3697,17 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
     $('bk-modal').classList.remove('open');
   };
   const DRAFT_KEY='rideshareBookingDraft';
-  const draftFields=['paxName','phoneNum','dateTime','flightNum','bkAdults','bkChildren','airportSelect'];
-  function saveDraft(){ try{ const d={flightType:booking.flightType,luggage:booking.luggage};
+  const draftFields=['paxName','phoneNum','dateTime','flightNum','bkAdults','bkChildren'];
+  function saveDraft(){ try{ const d={flightType:flightDirection(),luggage:booking.luggage};
     draftFields.forEach(id=>d[id]=$(id).value); localStorage.setItem(DRAFT_KEY,JSON.stringify(d)); }catch(e){} }
   (function restoreDraft(){ try{ const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null'); if(!d) return;
     draftFields.forEach(id=>{ if(d[id]!=null) $(id).value=d[id]; });
     if(d.luggage) Object.assign(booking.luggage,d.luggage);
     Object.keys(booking.luggage).forEach(id=>{ const s=$(id); if(s) s.textContent=booking.luggage[id]; });
-    if(d.flightType) setFlightType(d.flightType);
-    if($('airportSelect').value) $('airportSelect').dispatchEvent(new Event('change'));
     paxValid(); }catch(e){} })();
   $('dateTime').min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
   draftFields.forEach(id=>{ $(id).addEventListener('input',saveDraft); $(id).addEventListener('change',saveDraft); });
   document.querySelectorAll('[data-lug]').forEach(b=>b.addEventListener('click',saveDraft));
-  $('btn-arrival').addEventListener('click',saveDraft); $('btn-departure').addEventListener('click',saveDraft);
   const _bkSend=$('bk-send').onclick;
   $('bk-send').onclick=()=>{ _bkSend(); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} };
   setMode(new URLSearchParams(location.search).get('mode')==='driver' ? 'driver' : 'customer', true);
