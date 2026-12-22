@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.9.2">
+<meta name="application-version" content="7.9.4">
 <meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
 <title>Rideshare MY Booking</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
@@ -877,7 +877,7 @@
     .share-actions {grid-template-columns:1fr}
   }
 
-  /* v7.9.2 consolidated booking */
+  /* v7.9.4 consolidated booking */
   .mode-tabs,.booking-tabs,.flight-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
   .mode-tabs button,.booking-tabs button,.flight-tabs button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
   .mode-tabs button.active,.booking-tabs button.active,.flight-tabs button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
@@ -894,6 +894,7 @@
   body.mode-locked .mode-tabs{display:none}
   body.mode-customer .version{display:none}
   .bk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .pax-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
   .bk-field label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#777;margin-bottom:4px}
   .bk-field input,.bk-field select{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:#f9f9f9;font-size:14px}
   .bk-full{grid-column:1/-1}
@@ -930,7 +931,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">CONSOLIDATED v7.9.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">CONSOLIDATED v7.9.4 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -986,7 +987,7 @@
 
     <section class="booking-panel" id="booking-details">
       <div id="bk-toast" role="alert"></div>
-      <div class="bk-grid">
+      <div class="pax-grid">
         <div class="bk-field"><label for="bkAdults">Adults</label>
           <select id="bkAdults"><option>1</option><option selected>2</option><option>3</option></select></div>
         <div class="bk-field"><label for="bkChildren">Children (12 &amp; below)</label>
@@ -994,15 +995,15 @@
       </div>
       <div class="bk-note">Perodua Bezza capacity: max <b>3 adults</b>, or <b>2 adults + 2 children</b>.</div>
       <div class="bk-warn" id="bk-pax-warn"></div>
-      <div class="bk-note">✈️ <b>Airport transfer?</b> Just type the airport in Pickup from / To destination above, and fill in below.</div>
       <div id="airport-fields">
         <div class="bk-grid"><div class="bk-field bk-full"><label for="flightNum">Flight number (optional)</label>
           <input id="flightNum" placeholder="e.g. MH360 / AK512" style="text-transform:uppercase"></div></div>
         <div class="lug-grid">
           <div class="lug-box"><b>Large</b>28-30 in · max 3<div class="lug-ctl"><button type="button" data-lug="luggageLarge" data-d="-1">−</button><span id="luggageLarge">0</span><button type="button" data-lug="luggageLarge" data-d="1">+</button></div></div>
-          <div class="lug-box"><b>Medium</b>24-26 in<div class="lug-ctl"><button type="button" data-lug="luggageMedium" data-d="-1">−</button><span id="luggageMedium">0</span><button type="button" data-lug="luggageMedium" data-d="1">+</button></div></div>
-          <div class="lug-box"><b>Hand carry</b>Cabin bag<div class="lug-ctl"><button type="button" data-lug="luggageSmall" data-d="-1">−</button><span id="luggageSmall">0</span><button type="button" data-lug="luggageSmall" data-d="1">+</button></div></div>
+          <div class="lug-box"><b>Medium</b>24-26 in · max 4<div class="lug-ctl"><button type="button" data-lug="luggageMedium" data-d="-1">−</button><span id="luggageMedium">0</span><button type="button" data-lug="luggageMedium" data-d="1">+</button></div></div>
+          <div class="lug-box"><b>Hand carry</b>20 in · max 6<div class="lug-ctl"><button type="button" data-lug="luggageSmall" data-d="-1">−</button><span id="luggageSmall">0</span><button type="button" data-lug="luggageSmall" data-d="1">+</button></div></div>
         </div>
+        <div class="bk-note" id="lug-capacity" style="margin-top:8px">Bezza boot 508L: fits up to 3 Large, or 2 Large + 2 Hand carry, max 6 bags total.</div>
       </div>
       <button type="button" id="booking-submit" disabled>Preview Booking &amp; Fare →</button>
       <p class="small-muted">Fare shown above includes tolls and is rounded. Confirm the route first by selecting pickup and drop-off from the suggestions.</p>
@@ -1561,7 +1562,7 @@
   }
 
   const state = {
-    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.2: customers always get published rates
+    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.4: customers always get published rates
     pickup: null,
     dropoff: null,
     vias: [],
@@ -3603,7 +3604,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
 
-  /* ===== v7.9.2 consolidated customer booking (from RideDirect form) ===== */
+  /* ===== v7.9.4 consolidated customer booking (from RideDirect form) ===== */
   const DRIVER_WHATSAPP = '60108988182';
   const booking = { ref:'',
     luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
@@ -3635,12 +3636,34 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   function flightDirection(){
     return AIRPORT_RE.test(state.pickup?.title||'') ? 'Arrival' : 'Departure';
   }
+  // Bezza boot: 508L, up to 6 travel bags. Usable volume model (litres, incl. packing loss):
+  const LUG_LITRES={ luggageLarge:140, luggageMedium:95, luggageSmall:55 };
+  const LUG_MAX={ luggageLarge:3, luggageMedium:4, luggageSmall:6 };
+  const BOOT_USABLE_L=450, BOOT_MAX_BAGS=6;
+  function lugTotals(lug){
+    const bags=lug.luggageLarge+lug.luggageMedium+lug.luggageSmall;
+    const litres=Object.keys(LUG_LITRES).reduce((s,k)=>s+lug[k]*LUG_LITRES[k],0);
+    return { bags, litres };
+  }
+  function renderLugCapacity(){
+    const {bags,litres}=lugTotals(booking.luggage);
+    const pct=Math.min(100,Math.round(litres/BOOT_USABLE_L*100));
+    $('lug-capacity').innerHTML='Bezza boot 508L: up to 3 Large, or 2 Large + 2 Hand carry, max 6 bags.'+
+      (bags? ' <b>Selected: '+bags+' bag(s), ~'+pct+'% of boot.</b>' : '');
+  }
   document.querySelectorAll('[data-lug]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.lug, next=booking.luggage[id]+(+b.dataset.d);
-    if(id==='luggageLarge' && next>3){ bkToast('Maximum 3 large check-in bags for sedan boot space.'); return; }
-    booking.luggage[id]=Math.max(0,Math.min(6,next));
-    $(id).textContent=booking.luggage[id];
+    if(next<0) return;
+    if(next>LUG_MAX[id]){ bkToast('Maximum '+LUG_MAX[id]+' for this size in Bezza boot.'); return; }
+    const trial={...booking.luggage,[id]:next};
+    const {bags,litres}=lugTotals(trial);
+    if(bags>BOOT_MAX_BAGS){ bkToast('Bezza boot fits maximum 6 bags total.'); return; }
+    if(litres>BOOT_USABLE_L){ bkToast('Exceeds Bezza 508L boot capacity. Reduce luggage or book a bigger vehicle.'); return; }
+    booking.luggage[id]=next;
+    $(id).textContent=next;
+    renderLugCapacity();
   });
+  renderLugCapacity();
   function bookingData(){
     const rt=state.lastCalc;
     const dt=$('dateTime').value ? new Date($('dateTime').value) : null;
@@ -3703,7 +3726,16 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   (function restoreDraft(){ try{ const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null'); if(!d) return;
     draftFields.forEach(id=>{ if(d[id]!=null) $(id).value=d[id]; });
     if(d.luggage) Object.assign(booking.luggage,d.luggage);
+    Object.keys(booking.luggage).forEach(id=>{ booking.luggage[id]=Math.max(0,Math.min(LUG_MAX[id],booking.luggage[id]|0));
+      const s=$(id); if(s) s.textContent=booking.luggage[id]; });
+    while(lugTotals(booking.luggage).litres>BOOT_USABLE_L || lugTotals(booking.luggage).bags>BOOT_MAX_BAGS){
+      if(booking.luggage.luggageSmall>0) booking.luggage.luggageSmall--;
+      else if(booking.luggage.luggageMedium>0) booking.luggage.luggageMedium--;
+      else if(booking.luggage.luggageLarge>0) booking.luggage.luggageLarge--;
+      else break;
+    }
     Object.keys(booking.luggage).forEach(id=>{ const s=$(id); if(s) s.textContent=booking.luggage[id]; });
+    renderLugCapacity();
     paxValid(); }catch(e){} })();
   $('dateTime').min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
   draftFields.forEach(id=>{ $(id).addEventListener('input',saveDraft); $(id).addEventListener('change',saveDraft); });
