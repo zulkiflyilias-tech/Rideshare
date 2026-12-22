@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.9.0">
+<meta name="application-version" content="7.9.1">
 <meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
-<title>Rideshare MY Personal Edition v7.9.0</title>
+<title>Rideshare MY Booking</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -877,7 +877,7 @@
     .share-actions {grid-template-columns:1fr}
   }
 
-  /* v7.9.0 consolidated booking */
+  /* v7.9.1 consolidated booking */
   .mode-tabs,.booking-tabs,.flight-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
   .mode-tabs button,.booking-tabs button,.flight-tabs button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
   .mode-tabs button.active,.booking-tabs button.active,.flight-tabs button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
@@ -892,6 +892,7 @@
   body.mode-customer #result-card details,body.mode-customer .share-actions,
   body.mode-customer #add-via-btn{display:none!important}
   body.mode-locked .mode-tabs{display:none}
+  body.mode-customer .version{display:none}
   .bk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
   .bk-field label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#777;margin-bottom:4px}
   .bk-field input,.bk-field select{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:#f9f9f9;font-size:14px}
@@ -928,7 +929,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">CONSOLIDATED v7.9.0 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">CONSOLIDATED v7.9.1 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -1008,7 +1009,7 @@
           <div class="lug-box"><b>Hand carry</b>Cabin bag<div class="lug-ctl"><button type="button" data-lug="luggageSmall" data-d="-1">−</button><span id="luggageSmall">0</span><button type="button" data-lug="luggageSmall" data-d="1">+</button></div></div>
         </div>
       </div>
-      <button type="button" id="booking-submit">Preview Booking &amp; Fare →</button>
+      <button type="button" id="booking-submit" disabled>Preview Booking &amp; Fare →</button>
       <p class="small-muted">Fare shown above includes tolls and is rounded. Confirm the route first by selecting pickup and drop-off from the suggestions.</p>
     </section>
     <div class="bk-modal" id="bk-modal" role="dialog" aria-modal="true" aria-label="Booking summary">
@@ -1565,7 +1566,7 @@
   }
 
   const state = {
-    settings: loadSettings(),
+    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.1: customers always get published rates
     pickup: null,
     dropoff: null,
     vias: [],
@@ -2400,7 +2401,7 @@
       toggleClearBtns();
       if (state.pickup && state.dropoff) fetchRoutes();
     },
-    () => { state.pickup = null; toggleClearBtns(); },
+    () => { state.pickup = null; invalidateFare(); toggleClearBtns(); },
     () => { setActiveField('pickup'); },
     'pickup'
   );
@@ -2412,14 +2413,14 @@
       toggleClearBtns();
       if (state.pickup && state.dropoff) fetchRoutes();
     },
-    () => { state.dropoff = null; toggleClearBtns(); },
+    () => { state.dropoff = null; invalidateFare(); toggleClearBtns(); },
     () => { setActiveField('dropoff'); },
     'dropoff'
   );
 
   el.clearPickup.onclick = () => {
     el.pickup.value = '';
-    state.pickup = null;
+    state.pickup = null; invalidateFare();
     setActiveField('pickup');
     toggleClearBtns();
     syncInputStates();
@@ -2430,7 +2431,7 @@
   };
   el.clearDropoff.onclick = () => {
     el.dropoff.value = '';
-    state.dropoff = null;
+    state.dropoff = null; invalidateFare();
     setActiveField('dropoff');
     toggleClearBtns();
     syncInputStates();
@@ -2441,7 +2442,7 @@
   };
 
   $('swap-locations-btn').onclick = () => {
-    const tmpP = state.pickup; state.pickup = state.dropoff; state.dropoff = tmpP;
+    invalidateFare(); const tmpP = state.pickup; state.pickup = state.dropoff; state.dropoff = tmpP;
     const tmpV = el.pickup.value; el.pickup.value = el.dropoff.value; el.dropoff.value = tmpV;
     if (state.vias.length > 1) {
       state.vias.reverse();
@@ -2904,6 +2905,11 @@
     el.retryBtn.style.display = 'inline-block';
   }
 
+  function invalidateFare(){
+    state.lastCalc = null; state.routes = [];
+    el.resultCard.style.display = 'none'; el.routeBox.style.display = 'none';
+    const b = $('booking-submit'); if (b) b.disabled = true;
+  }
   async function fetchRoutes() {
     if (!state.pickup || !state.dropoff) return;
     if (state.fetchAbortCtrl) state.fetchAbortCtrl.abort();
@@ -2916,6 +2922,8 @@
 
     showError('');
     clearMapLayers();
+    state.lastCalc = null;
+    { const b=$('booking-submit'); if(b) b.disabled = true; }
     const activeViasEarly = state.vias.filter(v => v.lat != null && v.lng != null);
     if (!navigator.onLine || !HERE_API_KEY) {
       showOfflineEstimate(activeViasEarly,
@@ -2932,7 +2940,8 @@
       const dest = `${state.dropoff.lat},${state.dropoff.lng}`;
       const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
       const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}!stopDuration=0`).join('');
-      const departureTime = encodeURIComponent(new Date().toISOString());
+      const bkWhen = $('dateTime')?.value ? new Date($('dateTime').value) : null;
+      const departureTime = encodeURIComponent((bkWhen && !isNaN(bkWhen) && bkWhen > new Date() ? bkWhen : new Date()).toISOString());
 
       // Max out HERE Routing v8 toll engine: request tolls, MYR currency, and live departureTime
       const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline,tolls&currency=MYR&departureTime=${departureTime}&apiKey=${HERE_API_KEY}`;
@@ -3218,6 +3227,7 @@
       if (bbox) map.getViewModel().setLookAtData({ bounds: bbox, padding: { top: 24, right: 24, bottom: 24, left: 24 } });
     }
     state.lastCalc = rt;
+    { const b=$('booking-submit'); if(b) b.disabled = false; }
   }
 
   function buildCustomerQuote() {
@@ -3598,9 +3608,9 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
 
-  /* ===== v7.9.0 consolidated customer booking (from RideDirect form) ===== */
+  /* ===== v7.9.1 consolidated customer booking (from RideDirect form) ===== */
   const DRIVER_WHATSAPP = '60108988182';
-  const booking = { type:'normal', flightType:'Arrival',
+  const booking = { ref:'', flightType:'Arrival',
     luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
   const AIRPORTS = [
     ['Kuala Lumpur International Airport Terminal 1 (KLIA T1)',2.7456,101.7099],
@@ -3630,6 +3640,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
       : 'Sedan limit exceeded: maximum 2 adults + 2 children.';
     return ok;
   }
+  $('dateTime').addEventListener('change',()=>{ if(state.pickup&&state.dropoff) fetchRoutes(); });
   $('bkAdults').onchange = paxValid; $('bkChildren').onchange = paxValid;
   function isAirportTrip(){
     return !!$('airportSelect').value || !!$('flightNum').value.trim();
@@ -3645,7 +3656,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   AIRPORTS.forEach(([name],i)=>{ const o=document.createElement('option');
     o.value=String(i); o.textContent=name; $('airportSelect').appendChild(o); });
   $('airportSelect').onchange = e => {
-    const apt=AIRPORTS[+e.target.value]; if(!apt) return;
+    const apt=AIRPORTS[+e.target.value]; invalidateFare(); if(!apt) return;
     const place={ title:apt[0], lat:apt[1], lng:apt[2] };
     if(booking.flightType==='Arrival'){ state.pickup=place; $('pickup').value=apt[0]; }
     else { state.dropoff=place; $('dropoff').value=apt[0]; }
@@ -3671,7 +3682,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
     const d=bookingData(), rt=d.rt;
     const vias=state.vias.filter(v=>v.lat!=null&&v.lng!=null);
     let m=`*NEW E-HAILING BOOKING REQUEST*\n------------------------------------\n`;
-    m+=`*Booking Type:* ${!isAirportTrip()?'Normal Sedan Booking':'Airport Transfer ('+booking.flightType+')'}\n`;
+    m+=`*Booking Ref:* ${booking.ref}\n*Booking Type:* ${!isAirportTrip()?'Normal Sedan Booking':'Airport Transfer ('+booking.flightType+')'}\n`;
     m+=`*Passenger Name:* ${d.name}\n*Contact:* ${d.phone}\n`;
     m+=`*Pickup:* ${state.pickup.title}\n`;
     if(vias.length) m+=`*Stops:* ${vias.map((v,i)=>`(${i+1}) ${v.title}`).join(' → ')}\n`;
@@ -3687,14 +3698,15 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   $('booking-submit').onclick=()=>{
     const d=bookingData();
     if(!d.name) return bkToast('Please enter your full name.');
-    if(d.phone.replace(/\D/g,'').length<9) return bkToast('Please enter a valid phone number.');
+    if(!/^(\+?60|0)1\d{8,9}$/.test(d.phone.replace(/[\s-]/g,''))) return bkToast('Please enter a valid Malaysian mobile number.');
     if(!d.when) return bkToast('Please select date and time.');
     if(new Date($('dateTime').value) < new Date(Date.now()-5*60000))
       return bkToast('Date and time is in the past.');
     if(!paxValid()) return bkToast('Passenger count exceeds sedan capacity.');
     if(!state.pickup||!state.dropoff||!d.rt)
       return bkToast('Select pickup and drop-off from the suggestions so the fare can calculate.');
-    const rows=[['Type',!isAirportTrip()?'Normal Booking':'Airport Transfer ('+booking.flightType+')'],
+    booking.ref = 'RD-' + new Date($('dateTime').value).toISOString().slice(2,10).replace(/-/g,'') + '-' + Math.random().toString(36).slice(2,6).toUpperCase();
+    const rows=[['Booking ref',booking.ref],['Type',!isAirportTrip()?'Normal Booking':'Airport Transfer ('+booking.flightType+')'],
       ['Name',d.name],['Phone',d.phone],['Pickup',state.pickup.title],
       ['Drop-off',state.dropoff.title],['Date & time',d.when],
       ['Passengers',`${d.adults} adult(s), ${d.children} child(ren)`]];
@@ -3713,7 +3725,27 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
       encodeURIComponent(buildBookingMessage()),'_blank','noopener,noreferrer');
     $('bk-modal').classList.remove('open');
   };
+  const DRAFT_KEY='rideshareBookingDraft';
+  const draftFields=['paxName','phoneNum','dateTime','flightNum','bkAdults','bkChildren','airportSelect'];
+  function saveDraft(){ try{ const d={flightType:booking.flightType,luggage:booking.luggage};
+    draftFields.forEach(id=>d[id]=$(id).value); localStorage.setItem(DRAFT_KEY,JSON.stringify(d)); }catch(e){} }
+  (function restoreDraft(){ try{ const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null'); if(!d) return;
+    draftFields.forEach(id=>{ if(d[id]!=null) $(id).value=d[id]; });
+    if(d.luggage) Object.assign(booking.luggage,d.luggage);
+    Object.keys(booking.luggage).forEach(id=>{ const s=$(id); if(s) s.textContent=booking.luggage[id]; });
+    if(d.flightType) setFlightType(d.flightType);
+    if($('airportSelect').value) $('airportSelect').dispatchEvent(new Event('change'));
+    paxValid(); }catch(e){} })();
+  $('dateTime').min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  draftFields.forEach(id=>{ $(id).addEventListener('input',saveDraft); $(id).addEventListener('change',saveDraft); });
+  document.querySelectorAll('[data-lug]').forEach(b=>b.addEventListener('click',saveDraft));
+  $('btn-arrival').addEventListener('click',saveDraft); $('btn-departure').addEventListener('click',saveDraft);
+  const _bkSend=$('bk-send').onclick;
+  $('bk-send').onclick=()=>{ _bkSend(); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} };
   setMode(new URLSearchParams(location.search).get('mode')==='driver' ? 'driver' : 'customer', true);
+  if(document.body.classList.contains('mode-customer') && !HERE_API_KEY){
+    const m=$('map'); if(m) m.style.display='none';
+  }
 
   updateHostBadge();
   warmUpUserGeoSilently();
