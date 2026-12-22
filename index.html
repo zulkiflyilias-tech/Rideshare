@@ -1,849 +1,3758 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RideDirect × Rideshare MY — Unified Estimator & Booking</title>
-  <style>
-    /* =========================================================
-       1. DESIGN TOKENS & BASE RESET
-       ========================================================= */
-    :root {
-      --rd-bg: #0f172a;
-      --rd-surface: #1e293b;
-      --rd-surface-2: #263348;
-      --rd-border: #334155;
-      --rd-text: #f8fafc;
-      --rd-muted: #94a3b8;
-      --rd-accent: #10b981;      /* RideDirect Emerald */
-      --rd-accent-hover: #059669;
-      --rd-blue: #38bdf8;        /* Estimator / Route Accent */
-      --rd-amber: #f59e0b;
-      --rd-danger: #ef4444;
-      --rd-radius: 12px;
-      --rd-radius-sm: 8px;
-      --rd-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-      --rd-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#8e24aa">
+<meta name="application-version" content="7.8.0">
+<meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
+<title>Rideshare MY Personal Edition v7.8.0</title>
+<link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
+<style>
+  :root {
+    --primary:#8e24aa;
+    --primary-light:#b388ff;
+    --bg-dark:#1c1c1e;
+    --border:#e0e0e0;
+    --text:#212529;
+    --muted:#aeaeb2;
+    --green:#25D366;
+    --danger:#c62828;
+    --warning:#f57c00;
+  }
+  * {box-sizing:border-box}
+  body {
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:#f8f9fa;
+    color:var(--text);
+    height:100vh;
+    height:100dvh;
+    overflow:hidden;
+  }
+  button,input,select {font:inherit}
+  button {touch-action:manipulation}
+  #container {
+    display:flex;
+    flex-direction:column;
+    height:100%;
+    position:relative;
+  }
+  #map {
+    height:24vh;
+    min-height:145px;
+    width:100%;
+    z-index:1;
+    background:#e9e9e9;
+    position:relative;
+  }
+  .map-hint-badge {
+    position:absolute;
+    top:8px;
+    left:8px;
+    z-index:5;
+    background:rgba(28,28,30,0.82);
+    color:#f2f2f7;
+    font-size:10px;
+    font-weight:600;
+    padding:4px 8px;
+    border-radius:6px;
+    pointer-events:none;
+    backdrop-filter:blur(4px);
+  }
+  .map-host-badge {
+    position:absolute;
+    bottom:8px;
+    left:8px;
+    z-index:5;
+    background:rgba(255,255,255,0.88);
+    color:#3c4043;
+    font-size:9.5px;
+    font-weight:600;
+    padding:3px 7px;
+    border-radius:5px;
+    pointer-events:none;
+    box-shadow:0 1px 4px rgba(0,0,0,0.18);
+  }
+  #search-panel {
+    flex:1;
+    min-height:0;
+    background:#fff;
+    padding:12px 16px;
+    box-shadow:0 -4px 20px #00000014;
+    z-index:10;
+    border-radius:16px 16px 0 0;
+    display:flex;
+    flex-direction:column;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  .header-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-shrink:0;
+  }
+  .header-row h2 {
+    margin:0 0 8px;
+    font-size:18px;
+    font-weight:750;
+  }
+  .version {
+    font-size:10px;
+    color:#777;
+    margin-bottom:8px;
+    font-weight:600;
+  }
+  .api-key-banner {
+    display:none;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    background:#f3e5f5;
+    border:1px solid #ce93d8;
+    color:#4a148c;
+    border-radius:8px;
+    padding:7px 10px;
+    margin-bottom:8px;
+    font-size:11.5px;
+    line-height:1.35;
+    flex-shrink:0;
+  }
+  .api-key-banner-actions {
+    display:flex;
+    gap:6px;
+    flex-shrink:0;
+  }
+  .api-key-banner button {
+    border:0;
+    border-radius:6px;
+    padding:4px 9px;
+    font-size:11px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .api-key-set-btn {background:var(--primary);color:#fff}
+  .api-key-dismiss-btn {background:#e1bee7;color:#4a148c}
+  .routing-wrapper {
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    position:relative;
+    margin-bottom:6px;
+    flex-shrink:0;
+  }
+  .input-container {
+    position:relative;
+    display:flex;
+    align-items:center;
+  }
+  .location-input {
+    width:100%;
+    padding:10px 76px 10px 12px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    font-size:14px;
+    background:#f9f9f9;
+    min-width:0;
+  }
+  .location-input.unconfirmed,
+  .via-input.unconfirmed {
+    border-color:var(--warning);
+    background:#fffdf7;
+  }
+  .location-input:focus,
+  .via-input:focus,
+  .setting-input:focus {
+    outline:none;
+    border-color:var(--primary);
+    background:#fff;
+    box-shadow:0 0 0 2px #8e24aa1a;
+  }
+  .action-group {
+    position:absolute;
+    right:7px;
+    display:flex;
+    align-items:center;
+    gap:3px;
+    z-index:5;
+  }
+  .icon-btn {
+    border:0;
+    background:none;
+    color:#757575;
+    font-size:17px;
+    cursor:pointer;
+    padding:4px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .icon-btn:disabled {opacity:.5}
+  .icon-btn:hover {
+    background:#f0f0f0;
+    color:var(--primary);
+  }
+  .clear-btn {
+    display:none;
+    font-size:19px;
+    color:#999;
+  }
+  .swap-divider {
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:8px;
+    margin:-3px 0;
+    z-index:6;
+  }
+  .swap-btn {
+    background:white;
+    border:1px solid var(--border);
+    color:var(--primary);
+    width:27px;
+    height:27px;
+    border-radius:50%;
+    cursor:pointer;
+    box-shadow:0 2px 6px #00000020;
+    font-size:14px;
+  }
+  .add-stop-btn {
+    background:#f5f3f7;
+    border:1px solid var(--border);
+    color:#4a148c;
+    border-radius:14px;
+    padding:3px 10px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+    box-shadow:0 1px 4px #00000012;
+  }
+  .add-stop-btn:hover {background:#ede7f6}
+  .add-stop-btn:disabled {opacity:.5;cursor:not-allowed}
+  .via-list {
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+  }
+  .via-row {
+    position:relative;
+    display:flex;
+    align-items:center;
+    gap:4px;
+  }
+  .via-badge {
+    font-size:10px;
+    font-weight:750;
+    color:#4a148c;
+    background:#ede7f6;
+    padding:3px 6px;
+    border-radius:6px;
+    white-space:nowrap;
+    flex-shrink:0;
+  }
+  .via-input-wrap {
+    position:relative;
+    flex:1;
+    display:flex;
+    align-items:center;
+    min-width:0;
+  }
+  .via-input {
+    width:100%;
+    padding:8px 34px 8px 10px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    font-size:13px;
+    background:#f9f9f9;
+    min-width:0;
+  }
+  .via-clear-btn {
+    position:absolute;
+    right:6px;
+    border:0;
+    background:none;
+    color:#999;
+    font-size:17px;
+    cursor:pointer;
+    padding:2px 5px;
+    border-radius:50%;
+    display:none;
+    line-height:1;
+  }
+  .via-clear-btn:hover {
+    background:#f0f0f0;
+    color:var(--primary);
+  }
+  .remove-via-btn {
+    border:1px solid var(--border);
+    background:#fff;
+    color:#c62828;
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    font-size:15px;
+    cursor:pointer;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .remove-via-btn:hover {background:#ffebee}
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+  /* Enhanced Google Maps + GrabMaps Style Autocomplete Dropdown */
+  .suggestions {
+    position:absolute;
+    top:calc(100% + 4px);
+    left:0;
+    right:0;
+    background:#ffffff;
+    border:1px solid #d0d0d5;
+    border-radius:12px;
+    max-height:310px;
+    overflow-y:auto;
+    z-index:2000;
+    box-shadow:0 12px 32px rgba(0,0,0,0.22);
+    display:none;
+  }
+  .suggestion-item {
+    padding:10px 12px;
+    cursor:pointer;
+    border-bottom:1px solid #f0f0f2;
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    transition:background 0.12s ease;
+  }
+  .suggestion-item:last-child {border-bottom:none}
+  .suggestion-item:hover,
+  .suggestion-item:focus,
+  .suggestion-item.active-item {
+    background:#f5effa;
+    outline:none;
+  }
+  .sug-left-col {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    width:46px;
+    flex-shrink:0;
+    padding-top:2px;
+  }
+  .sug-icon {
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    background:#f1f3f5;
+    color:#3c4043;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:13px;
+    margin-bottom:3px;
+  }
+  .sug-icon.recent {background:#e8f0fe;color:#1a73e8}
+  .sug-icon.pinned {background:#f3e5f5;color:#8e24aa}
+  .sug-icon.hub {background:#e6f4ea;color:#137333}
+  .sug-dist {
+    font-size:10px;
+    font-weight:700;
+    color:#5f6368;
+    white-space:nowrap;
+  }
+  .sug-main-col {
+    flex:1;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .suggestion-title {
+    font-size:13.5px;
+    font-weight:600;
+    color:#1c1c1e;
+    line-height:1.3;
+    word-break:break-word;
+  }
+  .suggestion-title mark {
+    background:transparent;
+    color:var(--primary);
+    font-weight:800;
+    padding:0;
+  }
+  .suggestion-sub {
+    font-size:11.5px;
+    color:#5f6368;
+    line-height:1.35;
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
+  }
+  .sug-cat-pill {
+    display:inline-block;
+    font-size:10px;
+    font-weight:650;
+    color:#4a148c;
+    background:#f3e5f5;
+    padding:1px 6px;
+    border-radius:4px;
+    margin-top:2px;
+    width:fit-content;
+  }
+  /* GrabMaps-style Entrance / Drop-off Sub-Pills */
+  .sug-entrances {
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px;
+    margin-top:6px;
+  }
+  .sug-entrance-chip {
+    border:1px solid #d7bce2;
+    background:#faf5fc;
+    color:#4a148c;
+    border-radius:14px;
+    padding:4px 9px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    transition:all 0.12s ease;
+  }
+  .sug-entrance-chip:hover {
+    background:#8e24aa;
+    color:#fff;
+    border-color:#8e24aa;
+  }
+  .sug-entrance-badge {
+    font-size:9.5px;
+    background:#2e7d32;
+    color:#fff;
+    padding:1px 4px;
+    border-radius:4px;
+    font-weight:700;
+  }
+  .sug-entrance-chip:hover .sug-entrance-badge {
+    background:#fff;
+    color:#2e7d32;
+  }
+  .sug-loading {
+    padding:10px 14px;
+    font-size:12px;
+    color:#666;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .suggestion-empty {padding:12px 14px;font-size:12px;color:#666}
 
-    body {
-      margin: 0;
-      font-family: var(--rd-font);
-      background: var(--rd-bg);
-      color: var(--rd-text);
-      line-height: 1.45;
+  .quick-bar {
+    display:none;
+    align-items:center;
+    gap:6px;
+    overflow-x:auto;
+    overflow-y:hidden;
+    padding:2px 0 8px;
+    margin-bottom:4px;
+    min-height:36px;
+    flex-shrink:0;
+    scrollbar-width:none;
+  }
+  .quick-bar::-webkit-scrollbar {display:none}
+  .chip-wrap {
+    display:inline-flex;
+    align-items:center;
+    border:1px solid var(--border);
+    background:#f5f3f7;
+    border-radius:16px;
+    overflow:hidden;
+    flex-shrink:0;
+  }
+  .chip-wrap.recent {background:#f1f3f5}
+  .chip-btn {
+    border:none;
+    border-radius:0;
+    background:transparent;
+    color:#4a148c;
+    padding:6px 11px;
+    font-size:11px;
+    line-height:1.2;
+    font-weight:600;
+    white-space:nowrap;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    flex-shrink:0;
+  }
+  .chip-wrap.recent .chip-btn {color:#495057}
+  .chip-btn:hover {background:#ede7f6}
+  .chip-unpin {
+    border:0;
+    background:transparent;
+    color:#8e8e93;
+    font-size:13px;
+    font-weight:700;
+    padding:4px 8px 4px 2px;
+    cursor:pointer;
+    line-height:1;
+  }
+  .chip-unpin:hover {color:var(--danger)}
+  #route-selector-container {
+    display:none;
+    flex-direction:column;
+    gap:6px;
+    margin:4px 0 8px;
+    flex-shrink:0;
+  }
+  .route-selector-header {
+    font-size:11px;
+    font-weight:700;
+    color:#4a148c;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .route-expand-btn {
+    border:1px solid var(--border);
+    background:#fff;
+    color:var(--primary);
+    border-radius:8px;
+    padding:8px 12px;
+    font-size:12px;
+    font-weight:700;
+    cursor:pointer;
+    width:100%;
+    margin:2px 0 4px;
+  }
+  .route-expand-btn:hover {background:#f5f0f8;border-color:#ce93d8}
+  .route-option-card {
+    border:1.5px solid var(--border);
+    background:#fafafa;
+    border-radius:10px;
+    padding:9px 11px;
+    cursor:pointer;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    transition:all .15s ease;
+    margin-bottom:5px;
+  }
+  .route-option-card:hover {background:#f5f0f8;border-color:#ce93d8}
+  .route-option-card.selected {
+    background:#f3e5f5;
+    border-color:var(--primary);
+    box-shadow:0 2px 8px #8e24aa22;
+  }
+  .route-opt-left {min-width:0;flex:1}
+  .route-opt-title {
+    font-size:12.5px;
+    font-weight:750;
+    color:#1c1c1e;
+    display:flex;
+    align-items:center;
+    gap:5px;
+    flex-wrap:wrap;
+  }
+  .route-opt-meta-sub {
+    font-size:11px;
+    color:#555;
+    margin-top:2px;
+  }
+  .route-opt-right {text-align:right;flex-shrink:0}
+  .route-opt-fare {font-size:14px;font-weight:800;color:var(--primary);display:block}
+  .route-opt-toll {
+    font-size:10px;
+    font-weight:700;
+    color:#00695c;
+    display:block;
+    margin-top:2px;
+  }
+  .route-badge-shortest {
+    background:#e8f5e9;
+    color:#1b5e20;
+    font-size:10px;
+    font-weight:750;
+    padding:1px 6px;
+    border-radius:4px;
+  }
+  .route-badge-tollfree {
+    background:#e0f2f1;
+    color:#00695c;
+    font-size:10px;
+    font-weight:750;
+    padding:1px 6px;
+    border-radius:4px;
+  }
+  .status-line {
+    font-size:11px;
+    color:#777;
+    min-height:14px;
+    margin:1px 0 4px;
+    line-height:1.4;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    flex-shrink:0;
+  }
+  .retry-link {
+    border:1px solid var(--primary);
+    background:#f3e5f5;
+    color:var(--primary);
+    border-radius:6px;
+    padding:2px 8px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  #loading-msg {
+    display:none;
+    color:var(--primary);
+    font-size:12px;
+    font-weight:600;
+    padding:5px 0;
+    flex-shrink:0;
+  }
+  #error-msg {
+    display:none;
+    color:var(--danger);
+    font-size:13px;
+    margin:4px 0;
+    font-weight:550;
+    line-height:1.4;
+    flex-shrink:0;
+  }
+  .inline-confirm-bar {
+    display:none;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    background:#fff8e1;
+    color:#3e2723;
+    border:1px solid #ffb300;
+    border-radius:8px;
+    padding:8px 10px;
+    margin:6px 0;
+    font-size:11.5px;
+    line-height:1.35;
+    flex-shrink:0;
+  }
+  .inline-confirm-actions {display:flex;gap:6px;flex-shrink:0}
+  .inline-confirm-actions button {
+    border:0;
+    border-radius:6px;
+    padding:5px 9px;
+    font-size:11px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .inline-confirm-yes {background:#e65100;color:#fff}
+  .inline-confirm-no {background:#e0e0e0;color:#212529}
+  #result-card {
+    background:var(--bg-dark);
+    color:#fff;
+    padding:12px 14px;
+    border-radius:12px;
+    margin-top:3px;
+    display:none;
+    box-shadow:0 4px 14px #00000026;
+    flex-shrink:0;
+  }
+  .fare-header-row {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:2px;
+    gap:8px;
+  }
+  .fare-header {font-size:27px;font-weight:800;color:var(--primary-light)}
+  .pin-trip-btn {
+    border:1px solid #3a3a3c;
+    background:#2c2c2e;
+    color:#e5e5ea;
+    border-radius:8px;
+    padding:5px 9px;
+    font-size:11px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .pin-trip-btn:hover {background:#3a3a3c}
+  .pin-inline-bar {
+    display:none;
+    gap:6px;
+    align-items:center;
+    margin:6px 0 8px;
+    background:#262629;
+    padding:6px 8px;
+    border-radius:8px;
+    border:1px solid #3a3a3c;
+  }
+  .pin-inline-bar input {
+    flex:1;
+    min-width:0;
+    background:#1c1c1e;
+    border:1px solid #48484a;
+    color:#fff;
+    border-radius:6px;
+    padding:5px 8px;
+    font-size:12px;
+  }
+  .pin-inline-bar button {
+    border:0;
+    border-radius:6px;
+    padding:5px 9px;
+    font-size:11px;
+    font-weight:650;
+    cursor:pointer;
+  }
+  .pin-inline-save {background:var(--primary);color:#fff}
+  .pin-inline-cancel {background:#3a3a3c;color:#e5e5ea}
+  .fare-meta {
+    font-size:12px;
+    color:#e5e5ea;
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    font-weight:500;
+    margin-bottom:8px;
+  }
+  details {border-top:1px dashed #3a3a3c;padding-top:8px;margin-top:7px}
+  #search-panel > details {border-top:1px solid var(--border);padding-top:9px;margin-top:8px;flex-shrink:0}
+  summary {
+    font-size:12px;
+    font-weight:650;
+    color:var(--primary-light);
+    cursor:pointer;
+    outline:none;
+    user-select:none;
+    margin-bottom:7px;
+  }
+  #search-panel > details > summary {color:var(--primary)}
+  .detail-row {
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    font-size:12px;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .detail-row span:last-child {text-align:right;white-space:nowrap}
+  .detail-row.total-bold {
+    color:#fff;
+    font-weight:700;
+    border-top:1px solid #3a3a3c;
+    padding-top:7px;
+    font-size:13px;
+  }
+  .detail-row.driver-net-highlight {
+    color:#a5d6a7;
+    font-weight:750;
+    border-top:1px solid #ffffff1a;
+    padding-top:7px;
+    margin-bottom:9px;
+    font-size:13px;
+  }
+  .toll-breakdown-box {
+    background:#262629;
+    border:1px solid #3a3a3c;
+    border-radius:8px;
+    padding:7px 9px;
+    margin:4px 0 8px;
+    font-size:11px;
+  }
+  .toll-plaza-row {
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:8px;
+    color:#d1d1d6;
+    padding:3.5px 0;
+    border-bottom:1px solid #323236;
+  }
+  .toll-plaza-row:last-child {border-bottom:none}
+  .toll-plaza-meta {
+    font-size:9.5px;
+    color:#8e8e93;
+    display:block;
+  }
+  .toll-notice-row {
+    color:#ffcc80;
+    font-size:10.5px;
+    padding:4px 0 2px;
+    line-height:1.35;
+  }
+  .toll-override-bar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+    margin-top:6px;
+    padding-top:6px;
+    border-top:1px dashed #3a3a3c;
+    color:#aeb0b5;
+    font-size:11px;
+  }
+  .toll-override-controls {
+    display:flex;
+    align-items:center;
+    gap:5px;
+  }
+  .toll-override-bar select,
+  .toll-override-bar input {
+    background:#1c1c1e;
+    border:1px solid #48484a;
+    color:#fff;
+    border-radius:5px;
+    padding:3px 6px;
+    font-size:11px;
+  }
+  .toll-override-bar input {
+    width:74px;
+    text-align:right;
+  }
+  .detail-note {font-size:10px;color:#aeb0b5;line-height:1.5;margin:4px 0 7px}
+  .share-actions {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+  .share-btn {
+    width:100%;
+    background:var(--green);
+    color:#fff;
+    border:0;
+    padding:10px 8px;
+    border-radius:8px;
+    font-size:12px;
+    font-weight:750;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:5px;
+    transition:opacity .15s ease;
+  }
+  .share-btn.secondary {background:#3a3a3c;color:#fff}
+  .share-btn.whatsapp-full {grid-column:1 / -1;background:#128c7e}
+  .share-btn.copied {opacity:.85;background:#2e7d32 !important}
+  .settings-grid {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+  .setting-field {display:flex;flex-direction:column;gap:4px;font-size:11px;color:#555}
+  .setting-field.full-span {grid-column:1 / -1}
+  .setting-input {
+    width:100%;
+    padding:8px;
+    border:1px solid var(--border);
+    border-radius:7px;
+    font-size:13px;
+    background:#fafafa;
+  }
+  .settings-actions {display:flex;gap:7px;flex-wrap:wrap}
+  .settings-actions button {
+    border:1px solid var(--border);
+    background:#fff;
+    border-radius:7px;
+    padding:7px 9px;
+    font-size:11px;
+    cursor:pointer;
+  }
+  .small-muted {font-size:10px;color:#888;line-height:1.5;flex-shrink:0}
+  @media(min-width:768px) {
+    #container {flex-direction:row-reverse}
+    #map {height:100%;min-height:0;flex:1}
+    #search-panel {
+      width:450px;
+      max-width:48vw;
+      height:100%;
+      border-radius:0;
+      box-shadow:-4px 0 20px #0000000d;
     }
+  }
+  @media(max-width:360px) {
+    #search-panel {padding:10px}
+    .settings-grid {gap:6px}
+    .fare-header {font-size:24px}
+    .share-actions {grid-template-columns:1fr}
+  }
 
-    /* =========================================================
-       2. UNIFIED TOP BAR & NAVIGATION
-       ========================================================= */
-    .rd-topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--rd-border);
-      padding: 12px 16px;
-    }
-
-    .rd-topbar-inner {
-      max-width: 1280px;
-      margin: 0 auto;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .rd-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .rd-brand-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      margin: 0;
-    }
-
-    .rd-brand-sub {
-      font-size: 0.78rem;
-      color: var(--rd-muted);
-      display: block;
-    }
-
-    .rd-driver-chip {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--rd-surface);
-      border: 1px solid var(--rd-border);
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 0.8rem;
-    }
-
-    .rd-status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--rd-accent);
-      box-shadow: 0 0 8px var(--rd-accent);
-    }
-
-    /* Mobile View Switcher (Hidden on wide desktop split view) */
-    .rd-mode-tabs {
-      display: flex;
-      gap: 6px;
-      background: var(--rd-surface);
-      padding: 4px;
-      border-radius: 10px;
-      border: 1px solid var(--rd-border);
-    }
-
-    .rd-tab-btn {
-      border: none;
-      background: transparent;
-      color: var(--rd-muted);
-      padding: 6px 12px;
-      border-radius: 7px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .rd-tab-btn.is-active {
-      background: var(--rd-accent);
-      color: #042f2e;
-    }
-
-    /* =========================================================
-       3. SHARED WORKSPACE LAYOUT & UTILITY COMPONENTS
-       ========================================================= */
-    .rd-workspace {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 16px;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 18px;
-    }
-
-    @media (min-width: 1024px) {
-      .rd-workspace {
-        grid-template-columns: 1.15fr 0.85fr;
-        align-items: start;
-      }
-      .rd-mode-tabs {
-        display: none;
-      }
-      .rd-pane[data-hidden-mobile="true"] {
-        display: block !important;
-      }
-    }
-
-    @media (max-width: 1023px) {
-      .rd-pane[data-hidden-mobile="true"] {
-        display: none;
-      }
-    }
-
-    .rd-card {
-      background: var(--rd-surface);
-      border: 1px solid var(--rd-border);
-      border-radius: var(--rd-radius);
-      padding: 16px;
-      box-shadow: var(--rd-shadow);
-      margin-bottom: 16px;
-    }
-
-    .rd-card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--rd-border);
-    }
-
-    .rd-card-title {
-      margin: 0;
-      font-size: 0.98rem;
-      font-weight: 700;
-    }
-
-    .rd-badge {
-      font-size: 0.72rem;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: var(--rd-surface-2);
-      border: 1px solid var(--rd-border);
-      color: var(--rd-muted);
-    }
-
-    .rd-grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    .rd-grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    .rd-field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      margin-bottom: 10px;
-    }
-
-    .rd-field label {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--rd-muted);
-    }
-
-    .rd-input,
-    .rd-select {
-      width: 100%;
-      background: var(--rd-bg);
-      color: var(--rd-text);
-      border: 1px solid var(--rd-border);
-      border-radius: var(--rd-radius-sm);
-      padding: 9px 11px;
-      font-size: 0.88rem;
-    }
-
-    .rd-input:focus,
-    .rd-select:focus {
-      outline: none;
-      border-color: var(--rd-blue);
-    }
-
-    .rd-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: 1px solid var(--rd-border);
-      background: var(--rd-surface-2);
-      color: var(--rd-text);
-      border-radius: var(--rd-radius-sm);
-      padding: 8px 12px;
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .rd-btn:hover {
-      filter: brightness(1.08);
-    }
-
-    .rd-btn-primary {
-      background: var(--rd-accent);
-      border-color: var(--rd-accent);
-      color: #042f2e;
-    }
-
-    .rd-btn-blue {
-      background: var(--rd-blue);
-      border-color: var(--rd-blue);
-      color: #082f49;
-    }
-
-    .rd-btn-block {
-      width: 100%;
-    }
-
-    /* =========================================================
-       4. SCOPED VIEW: FARE & ROUTE ESTIMATOR (#view-fare)
-       ========================================================= */
-    #view-fare .fare-map-box {
-      height: 240px;
-      border-radius: var(--rd-radius-sm);
-      border: 1px solid var(--rd-border);
-      background: #0b1220;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--rd-muted);
-      font-size: 0.85rem;
-      margin-bottom: 12px;
-      position: relative;
-      overflow: hidden;
-    }
-
-    #view-fare .fare-point-row {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      gap: 6px;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-
-    #view-fare .fare-route-pills {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin: 10px 0;
-    }
-
-    #view-fare .fare-route-option {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 9px 12px;
-      border-radius: var(--rd-radius-sm);
-      border: 1px solid var(--rd-border);
-      background: var(--rd-bg);
-      cursor: pointer;
-      font-size: 0.84rem;
-    }
-
-    #view-fare .fare-route-option.is-selected {
-      border-color: var(--rd-blue);
-      background: rgba(56, 189, 248, 0.1);
-    }
-
-    #view-fare .fare-kpi-strip {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin: 12px 0;
-    }
-
-    #view-fare .fare-kpi {
-      background: var(--rd-bg);
-      border: 1px solid var(--rd-border);
-      border-radius: var(--rd-radius-sm);
-      padding: 8px 10px;
-      text-align: center;
-    }
-
-    #view-fare .fare-kpi-val {
-      display: block;
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--rd-blue);
-    }
-
-    #view-fare .fare-kpi-lbl {
-      font-size: 0.72rem;
-      color: var(--rd-muted);
-    }
-
-    #view-fare .fare-breakdown-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.83rem;
-    }
-
-    #view-fare .fare-breakdown-table td {
-      padding: 6px 0;
-      border-bottom: 1px dashed var(--rd-border);
-    }
-
-    #view-fare .fare-breakdown-table td:last-child {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      font-weight: 600;
-    }
-
-    #view-fare .fare-row-highlight td {
-      color: var(--rd-accent);
-      font-size: 0.94rem;
-      font-weight: 700;
-      border-bottom: 1px solid var(--rd-border);
-      padding-top: 9px;
-      padding-bottom: 9px;
-    }
-
-    #view-fare .fare-row-driver td {
-      color: var(--rd-muted);
-      font-size: 0.79rem;
-    }
-
-    #view-fare details.fare-settings {
-      margin-top: 12px;
-      background: var(--rd-bg);
-      border: 1px solid var(--rd-border);
-      border-radius: var(--rd-radius-sm);
-      padding: 10px 12px;
-    }
-
-    #view-fare details.fare-settings summary {
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.85rem;
-    }
-
-    /* =========================================================
-       5. SCOPED VIEW: RIDEDIRECT BOOKING FORM (#view-booking)
-       ========================================================= */
-    #view-booking .book-type-switch {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    #view-booking .book-type-btn {
-      padding: 9px;
-      border-radius: var(--rd-radius-sm);
-      border: 1px solid var(--rd-border);
-      background: var(--rd-bg);
-      color: var(--rd-muted);
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    #view-booking .book-type-btn.is-active {
-      border-color: var(--rd-accent);
-      background: rgba(16, 185, 129, 0.14);
-      color: var(--rd-text);
-    }
-
-    #view-booking .book-rule-banner {
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: var(--rd-radius-sm);
-      padding: 8px 10px;
-      font-size: 0.78rem;
-      margin-bottom: 10px;
-    }
-
-    #view-booking .book-alert-error {
-      display: none;
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid var(--rd-danger);
-      color: #fecaca;
-      border-radius: var(--rd-radius-sm);
-      padding: 8px 10px;
-      font-size: 0.8rem;
-      margin-top: 8px;
-    }
-
-    #view-booking .book-alert-error.is-visible {
-      display: block;
-    }
-
-    #view-booking .book-pill-group {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    #view-booking .book-pill {
-      flex: 1;
-      min-width: 72px;
-      padding: 7px 8px;
-      border-radius: var(--rd-radius-sm);
-      border: 1px solid var(--rd-border);
-      background: var(--rd-bg);
-      color: var(--rd-text);
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    #view-booking .book-pill.is-active {
-      background: var(--rd-accent);
-      border-color: var(--rd-accent);
-      color: #042f2e;
-    }
-
-    #view-booking .book-luggage-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 10px;
-      background: var(--rd-bg);
-      border: 1px solid var(--rd-border);
-      border-radius: var(--rd-radius-sm);
-      margin-bottom: 8px;
-    }
-
-    #view-booking .book-luggage-meta strong {
-      display: block;
-      font-size: 0.83rem;
-    }
-
-    #view-booking .book-luggage-meta span {
-      font-size: 0.74rem;
-      color: var(--rd-muted);
-    }
-
-    #view-booking .book-stepper {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    #view-booking .book-stepper button {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      border: 1px solid var(--rd-border);
-      background: var(--rd-surface-2);
-      color: var(--rd-text);
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    #view-booking .book-stepper output {
-      min-width: 20px;
-      text-align: center;
-      font-weight: 700;
-      font-size: 0.88rem;
-    }
-
-    #view-booking .book-wa-preview {
-      background: #0b141a;
-      border: 1px solid #1f2c34;
-      border-radius: var(--rd-radius-sm);
-      padding: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
-      white-space: pre-wrap;
-      color: #e9edef;
-      max-height: 280px;
-      overflow-y: auto;
-      margin-bottom: 10px;
-    }
-  </style>
+  /* v7.8.0 consolidated booking */
+  .mode-tabs,.booking-tabs,.flight-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
+  .mode-tabs button,.booking-tabs button,.flight-tabs button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
+  .mode-tabs button.active,.booking-tabs button.active,.flight-tabs button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
+  .driver-card{display:none;background:linear-gradient(120deg,#311b4d,#5e1a7a);color:#fff;border-radius:14px;padding:13px 15px;margin-bottom:10px}
+  .driver-card b{font-size:16px}.driver-card .plate{float:right;background:#111;color:#ffd54f;font-weight:900;letter-spacing:1px;padding:3px 9px;border-radius:7px}
+  .driver-card small{display:block;color:#e1bee7;margin-top:3px}
+  .booking-panel{display:none}
+  body.mode-customer .booking-panel{display:block}
+  body.mode-customer .driver-card{display:block}
+  body.mode-customer #settings-panel,body.mode-customer #quick-bar,body.mode-customer #api-key-banner,
+  body.mode-customer #route-selector-container,body.mode-customer #pin-trip-btn,
+  body.mode-customer #result-card details,body.mode-customer .share-actions,
+  body.mode-customer #add-via-btn{display:none!important}
+  body.mode-locked .mode-tabs{display:none}
+  .bk-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .bk-field label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#777;margin-bottom:4px}
+  .bk-field input,.bk-field select{width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:#f9f9f9;font-size:14px}
+  .bk-full{grid-column:1/-1}
+  .bk-note{background:#faf5fc;border:1px solid #e8d5f2;border-radius:10px;padding:9px 11px;font-size:12px;color:#555;margin:8px 0}
+  .bk-warn{display:none;background:#fdecea;border:1px solid #ef9a9a;color:#b71c1c;border-radius:10px;padding:9px 11px;font-size:12.5px;margin:8px 0}
+  .lug-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .lug-box{border:1px solid var(--border);border-radius:10px;padding:9px;text-align:center;font-size:11.5px}
+  .lug-box b{display:block;font-size:12.5px}.lug-ctl{display:flex;justify-content:space-between;align-items:center;margin-top:7px}
+  .lug-ctl button{width:30px;height:30px;border:0;border-radius:8px;background:#f1eaf5;color:var(--primary);font-size:17px;font-weight:800;cursor:pointer}
+  .lug-ctl span{font-weight:900;font-size:16px}
+  #booking-submit{width:100%;border:0;border-radius:12px;padding:14px;background:var(--green);color:#fff;font-weight:900;font-size:15px;cursor:pointer;margin:10px 0 4px}
+  #booking-submit:disabled{opacity:.55}
+  .bk-modal{display:none;position:fixed;inset:0;background:#0009;z-index:99;align-items:center;justify-content:center;padding:16px}
+  .bk-modal.open{display:flex}.bk-modal-card{background:#fff;border-radius:16px;max-width:480px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+  .bk-modal-card h3{margin:0 0 10px}.bk-row{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid #eee;font-size:13.5px}
+  .bk-row span:first-child{color:#777}.bk-row span:last-child{font-weight:700;text-align:right}
+  .bk-modal-actions{display:flex;gap:8px;margin-top:14px}.bk-modal-actions button{flex:1;padding:12px;border:0;border-radius:10px;font-weight:800;cursor:pointer}
+  #bk-send{background:var(--green);color:#fff}#bk-close{background:#eee}
+  #bk-toast{display:none;background:#263238;color:#fff;border-radius:9px;padding:9px 12px;font-size:12.5px;margin:8px 0}
+  @media(max-width:480px){.bk-grid{grid-template-columns:1fr}.lug-grid{grid-template-columns:1fr 1fr 1fr}}
+</style>
+<script src="https://js.api.here.com/v3/3.2/mapsjs-core.js" type="text/javascript" charset="utf-8"></script>
+<script src="https://js.api.here.com/v3/3.2/mapsjs-service.js" type="text/javascript" charset="utf-8"></script>
+<script src="https://js.api.here.com/v3/3.2/mapsjs-mapevents.js" type="text/javascript" charset="utf-8"></script>
+<script src="https://js.api.here.com/v3/3.2/mapsjs-ui.js" type="text/javascript" charset="utf-8"></script>
 </head>
 <body>
-
-  <!-- =========================================================
-       TOP UNIFIED HEADER
-       ========================================================= -->
-  <header class="rd-topbar">
-    <div class="rd-topbar-inner">
-      <div class="rd-brand">
-        <div>
-          <h1 class="rd-brand-title">RideDirect × Rideshare MY</h1>
-          <span class="rd-brand-sub">Unified Route Estimator &amp; E-Hailing Booking</span>
-        </div>
-      </div>
-
-      <div class="rd-driver-chip">
-        <span class="rd-status-dot" aria-hidden="true"></span>
-        <span><strong>Zulkifly Bin Ilias</strong> · Perodua Bezza 1.0G (White) · <strong>QS9529Y</strong></span>
-      </div>
-
-      <nav class="rd-mode-tabs" aria-label="Workspace View">
-        <button type="button" class="rd-tab-btn is-active" data-target="view-fare">1. Route &amp; Fare</button>
-        <button type="button" class="rd-tab-btn" data-target="view-booking">2. Booking &amp; Quote</button>
-      </nav>
+<div id="container">
+  <div id="map" aria-label="Route map">
+    <div class="map-hint-badge" id="map-hint-badge">Tap map to set Pickup pin</div>
+    <div class="map-host-badge" id="map-host-badge">HERE v3.2 · zulkiflyilias-tech.github.io/*</div>
+  </div>
+  <main id="search-panel">
+    <div class="header-row">
+      <h2>Fare Estimator</h2>
+      <span class="version">CONSOLIDATED v7.8.0 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
-  </header>
 
-  <!-- =========================================================
-       MAIN TWO-COLUMN WORKSPACE (STACKS WITH TABS ON MOBILE)
-       ========================================================= -->
-  <main class="rd-workspace">
-
-    <!-- =======================================================
-         LEFT PANE: FARE-CALCULATION-V2 (ESTIMATOR & SETTINGS)
-         ======================================================= -->
-    <section id="view-fare" class="rd-pane" data-hidden-mobile="false" aria-label="Fare and Route Estimator">
-      <div class="rd-card">
-        <div class="rd-card-header">
-          <h2 class="rd-card-title">Route &amp; Class 1 Toll Estimator</h2>
-          <span class="rd-badge">Personal Edition v6.6.4</span>
-        </div>
-
-        <!-- Map Container -->
-        <div id="fare-map" class="fare-map-box">
-          Tap map to set active/next pin · GPS &amp; Route Map Canvas
-        </div>
-
-        <!-- Waypoint Inputs -->
-        <div class="fare-point-row">
-          <input id="fare-pickup" class="rd-input" type="text" placeholder="Pickup location or GPS address" />
-          <button id="fare-btn-gps" class="rd-btn" type="button" title="Use current GPS">🎯</button>
-          <button id="fare-btn-swap" class="rd-btn" type="button" title="Swap pickup and drop-off">⇅</button>
-        </div>
-
-        <div id="fare-stops-container"></div>
-
-        <div class="fare-point-row">
-          <input id="fare-dropoff" class="rd-input" type="text" placeholder="Drop-off destination" />
-          <button id="fare-btn-add-stop" class="rd-btn" type="button">+ Stop</button>
-          <button id="fare-btn-calc" class="rd-btn rd-btn-blue" type="button">Route</button>
-        </div>
-
-        <!-- Multi-Route Alternatives -->
-        <div id="fare-route-list" class="fare-route-pills" aria-label="Available Routes">
-          <div class="fare-route-option is-selected" data-route-idx="0">
-            <span><strong>Route 1</strong> · Shortest / Recommended</span>
-            <span>RM --</span>
-          </div>
-        </div>
-
-        <!-- Distance / Duration / Toll KPI Strip -->
-        <div class="fare-kpi-strip">
-          <div class="fare-kpi">
-            <span id="fare-kpi-distance" class="fare-kpi-val">0.0 km</span>
-            <span class="fare-kpi-lbl">Distance</span>
-          </div>
-          <div class="fare-kpi">
-            <span id="fare-kpi-duration" class="fare-kpi-val">0 mins</span>
-            <span class="fare-kpi-lbl">Est. Duration</span>
-          </div>
-          <div class="fare-kpi">
-            <span id="fare-kpi-tolls" class="fare-kpi-val">RM 0.00</span>
-            <span class="fare-kpi-lbl">Class 1 Tolls</span>
-          </div>
-        </div>
-
-        <!-- Toll Plaza Sequence -->
-        <div class="rd-field">
-          <label>Toll Sequence Along Route</label>
-          <div id="fare-toll-sequence" class="rd-badge" style="border-radius:8px; padding:8px 10px;">
-            No tolls detected along this route.
-          </div>
-        </div>
-
-        <!-- Detailed Fare & Commission Breakdown -->
-        <table class="fare-breakdown-table" aria-label="Fare and Commission Breakdown">
-          <tbody>
-            <tr><td>Distance fare</td><td id="fare-val-distance">RM 0.00</td></tr>
-            <tr><td>Urban / POI surcharge</td><td id="fare-val-urban">RM 0.00</td></tr>
-            <tr><td>Highland surcharge</td><td id="fare-val-highland">RM 0.00</td></tr>
-            <tr><td>Long-haul / return contribution</td><td id="fare-val-return">RM 0.00</td></tr>
-            <tr><td>Transport fare (commissionable)</td><td id="fare-val-transport">RM 0.00</td></tr>
-            <tr><td>Highway tolls (pass-through)</td><td id="fare-val-tolls">RM 0.00</td></tr>
-            <tr class="fare-row-highlight"><td>Rounded customer quotation</td><td id="fare-val-quote">RM 0.00</td></tr>
-            <tr class="fare-row-driver"><td>Admin commission (transport only)</td><td id="fare-val-comm">RM 0.00</td></tr>
-            <tr class="fare-row-driver"><td>Driver TnG / toll outlay</td><td id="fare-val-outlay">-RM 0.00</td></tr>
-            <tr class="fare-row-driver"><td><strong>Net in-hand after tolls &amp; comm.</strong></td><td id="fare-val-net"><strong>RM 0.00</strong></td></tr>
-          </tbody>
-        </table>
-
-        <!-- Estimator Action Buttons -->
-        <div class="rd-grid-2" style="margin-top:12px;">
-          <button id="fare-btn-sync-booking" class="rd-btn rd-btn-primary" type="button">Sync to Booking →</button>
-          <button id="fare-btn-copy-driver" class="rd-btn" type="button">📋 Copy Driver Log</button>
-        </div>
-
-        <!-- Collapsible Fare Settings & Backup -->
-        <details class="fare-settings">
-          <summary>⚙️ Fare Settings, Rounding &amp; TollGuru / JSON Backup</summary>
-          <div class="rd-grid-2" style="margin-top:10px;">
-            <div class="rd-field">
-              <label for="fare-set-rate">Distance rate (RM/km)</label>
-              <input id="fare-set-rate" class="rd-input" type="number" step="0.05" value="1.50" />
-            </div>
-            <div class="rd-field">
-              <label for="fare-set-min">Minimum fare (RM)</label>
-              <input id="fare-set-min" class="rd-input" type="number" step="1" value="10" />
-            </div>
-            <div class="rd-field">
-              <label for="fare-set-urban">Urban / POI surcharge (RM)</label>
-              <input id="fare-set-urban" class="rd-input" type="number" step="1" value="0" />
-            </div>
-            <div class="rd-field">
-              <label for="fare-set-highland">Highland surcharge (RM)</label>
-              <input id="fare-set-highland" class="rd-input" type="number" step="1" value="0" />
-            </div>
-            <div class="rd-field">
-              <label for="fare-set-longhaul">Long-haul trigger (km)</label>
-              <input id="fare-set-longhaul" class="rd-input" type="number" step="5" value="50" />
-            </div>
-            <div class="rd-field">
-              <label for="fare-set-return-pct">Return contribution (%)</label>
-              <input id="fare-set-return-pct" class="rd-input" type="number" step="1" value="0" />
-            </div>
-            <div class="rd-field">
-              <label for="fare-set-comm-pct">Admin commission (%)</label>
-              <input id="fare-set-comm-pct" class="rd-input" type="number" step="1" value="0" />
-            </div>
-            <div class="rd-field">
-              <label for="fare-set-rounding">Fare rounding</label>
-              <select id="fare-set-rounding" class="rd-select">
-                <option value="1">Nearest RM1</option>
-                <option value="0.5">Nearest RM0.50</option>
-                <option value="0.1">Nearest RM0.10</option>
-                <option value="0">Exact sen</option>
-              </select>
-            </div>
-          </div>
-
-          <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; margin:8px 0;">
-            <input id="fare-set-include-tolls" type="checkbox" checked />
-            Include highway tolls in customer quotation
-          </label>
-
-          <div class="rd-grid-3" style="margin-top:8px;">
-            <button id="fare-btn-save-settings" class="rd-btn" type="button">Save Settings</button>
-            <button id="fare-btn-import-csv" class="rd-btn" type="button">Import TollGuru CSV</button>
-            <button id="fare-btn-export-json" class="rd-btn" type="button">Export JSON</button>
-          </div>
-        </details>
+    <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
+      <span>Live map &amp; toll engine needs a HERE API key (or continue in offline estimate mode).</span>
+      <div class="api-key-banner-actions">
+        <button type="button" id="banner-set-key-btn" class="api-key-set-btn">Set Key</button>
+        <button type="button" id="banner-dismiss-key-btn" class="api-key-dismiss-btn">Later</button>
       </div>
-    </section>
+    </div>
 
-    <!-- =======================================================
-         RIGHT PANE: FARE-CALCULATION-V1 (RIDEDIRECT BOOKING)
-         ======================================================= -->
-    <section id="view-booking" class="rd-pane" data-hidden-mobile="true" aria-label="RideDirect Booking Form">
-      <div class="rd-card">
-        <div class="rd-card-header">
-          <h2 class="rd-card-title">1. Passenger &amp; Trip Details</h2>
-          <span class="rd-badge">RideDirect Booking</span>
-        </div>
 
-        <!-- Booking Mode Toggle -->
-        <div class="book-type-switch" role="group" aria-label="Booking Type">
-          <button type="button" class="book-type-btn is-active" data-book-type="Normal Booking">Normal Booking</button>
-          <button type="button" class="book-type-btn" data-book-type="Airport Transfer">Airport Transfer</button>
-        </div>
-
-        <div class="rd-grid-2">
-          <div class="rd-field">
-            <label for="book-fullname">Full Name *</label>
-            <input id="book-fullname" class="rd-input" type="text" placeholder="Passenger name" required />
-          </div>
-          <div class="rd-field">
-            <label for="book-phone">Phone Number *</label>
-            <input id="book-phone" class="rd-input" type="tel" placeholder="e.g. 012-3456789" required />
-          </div>
-        </div>
-
-        <div class="rd-field">
-          <label for="book-pickup">Pickup Location (From) *</label>
-          <input id="book-pickup" class="rd-input" type="text" placeholder="Synced from route or enter manually" required />
-        </div>
-
-        <div class="rd-field">
-          <label for="book-dropoff">Drop-off Location (To) *</label>
-          <input id="book-dropoff" class="rd-input" type="text" placeholder="Synced from route or enter manually" required />
-        </div>
-
-        <div class="rd-field">
-          <label for="book-datetime">Date &amp; Time *</label>
-          <input id="book-datetime" class="rd-input" type="datetime-local" required />
-        </div>
-
-        <!-- Conditional Airport Transfer Fields -->
-        <div id="book-flight-section" style="display:none; border-top:1px solid var(--rd-border); padding-top:10px; margin-top:10px;">
-          <div class="rd-grid-2">
-            <div class="rd-field">
-              <label for="book-flight-type">Flight Type</label>
-              <select id="book-flight-type" class="rd-select">
-                <option value="Arrival">Arrival</option>
-                <option value="Departure">Departure</option>
-              </select>
-            </div>
-            <div class="rd-field">
-              <label for="book-flight-number">Flight Number (optional)</label>
-              <input id="book-flight-number" class="rd-input" type="text" placeholder="e.g. MH123 / AK512" />
-            </div>
-          </div>
-        </div>
+    <div class="mode-tabs" role="tablist" aria-label="App mode">
+      <button type="button" id="mode-customer-btn">🧾 Customer Booking</button>
+      <button type="button" id="mode-driver-btn" class="active">🚕 Driver Fare</button>
+    </div>
+    <div class="driver-card">
+      <span class="plate">QS9529Y</span><b>Zulkifly Bin Ilias</b>
+      <small>Assigned driver · Perodua Bezza 1.0G (White)</small>
+    </div>
+    <section class="booking-panel" id="booking-top">
+      <div class="booking-tabs">
+        <button type="button" id="tab-normal" class="active">🚕 Normal Booking</button>
+        <button type="button" id="tab-airport">✈️ Airport Transfer</button>
       </div>
-
-      <!-- Passenger & Luggage Capacity Card -->
-      <div class="rd-card">
-        <div class="rd-card-header">
-          <h2 class="rd-card-title">2. Passenger &amp; Luggage Capacity</h2>
-          <span class="rd-badge">Sedan Rules</span>
-        </div>
-
-        <div class="book-rule-banner">
-          <strong>Perodua Bezza 1.0G Limits:</strong> Max <strong>3 Adults</strong> (without children) OR <strong>2 Adults + 2 Children</strong> max · Max <strong>3 Large Check-in Bags</strong>.
-        </div>
-
-        <div class="rd-grid-2">
-          <div class="rd-field">
-            <label>Adults</label>
-            <div id="book-adults-group" class="book-pill-group">
-              <button type="button" class="book-pill is-active" data-adults="1">1 Adult</button>
-              <button type="button" class="book-pill" data-adults="2">2 Adults</button>
-              <button type="button" class="book-pill" data-adults="3">3 Adults</button>
-            </div>
-          </div>
-
-          <div class="rd-field">
-            <label>Children (12 yrs &amp; below)</label>
-            <div id="book-children-group" class="book-pill-group">
-              <button type="button" class="book-pill is-active" data-children="0">0 Children</button>
-              <button type="button" class="book-pill" data-children="1">1 Child</button>
-              <button type="button" class="book-pill" data-children="2">2 Children</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="book-luggage-row">
-          <div class="book-luggage-meta">
-            <strong>Large Check-in (28" - 30")</strong>
-            <span>Max 3 bags</span>
-          </div>
-          <div class="book-stepper">
-            <button type="button" data-luggage="large" data-delta="-1">−</button>
-            <output id="book-luggage-large">0</output>
-            <button type="button" data-luggage="large" data-delta="1">+</button>
-          </div>
-        </div>
-
-        <div class="book-luggage-row">
-          <div class="book-luggage-meta">
-            <strong>Medium Check-in (24" - 26")</strong>
-            <span>Standard cabin/check-in</span>
-          </div>
-          <div class="book-stepper">
-            <button type="button" data-luggage="medium" data-delta="-1">−</button>
-            <output id="book-luggage-medium">0</output>
-            <button type="button" data-luggage="medium" data-delta="1">+</button>
-          </div>
-        </div>
-
-        <div class="book-luggage-row">
-          <div class="book-luggage-meta">
-            <strong>Hand Carry / Small</strong>
-            <span>Backpacks / Cabin Bag</span>
-          </div>
-          <div class="book-stepper">
-            <button type="button" data-luggage="small" data-delta="-1">−</button>
-            <output id="book-luggage-small">0</output>
-            <button type="button" data-luggage="small" data-delta="1">+</button>
-          </div>
-        </div>
-
-        <div id="book-capacity-error" class="book-alert-error" role="alert">
-          Exceeded standard Perodua Bezza capacity rules (max 3 adults OR 2 adults + 2 children, and max 3 large bags).
-        </div>
-      </div>
-
-      <!-- Unified WhatsApp Preview & Dispatch Card -->
-      <div class="rd-card">
-        <div class="rd-card-header">
-          <h2 class="rd-card-title">3. Combined Quote &amp; Booking Preview</h2>
-          <span class="rd-badge">WhatsApp Ready</span>
-        </div>
-
-        <pre id="book-wa-preview" class="book-wa-preview"></pre>
-
-        <div class="rd-grid-2">
-          <button id="book-btn-copy-wa" class="rd-btn" type="button">💬 Copy Combined Quote</button>
-          <button id="book-btn-send-wa" class="rd-btn rd-btn-primary" type="button">📲 Send via WhatsApp</button>
+      <div class="bk-grid">
+        <div class="bk-field"><label for="paxName">Full name *</label><input id="paxName" autocomplete="name" placeholder="Your name"></div>
+        <div class="bk-field"><label for="phoneNum">Phone *</label><input id="phoneNum" type="tel" autocomplete="tel" placeholder="+60 12-345 6789"></div>
+        <div class="bk-field bk-full"><label for="dateTime">Date &amp; time *</label><input id="dateTime" type="datetime-local"></div>
+        <div class="bk-field bk-full" id="airport-select-wrap" style="display:none">
+          <label for="airportSelect">Approved airport</label>
+          <select id="airportSelect"><option value="">-- Select airport (fills route below) --</option></select>
         </div>
       </div>
     </section>
+    <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
 
+    <div class="routing-wrapper">
+      <div class="input-container">
+        <input class="location-input" type="text" id="pickup" placeholder="Enter Pickup Location (e.g. Setia Alam, KLCC)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
+        <div class="action-group">
+          <button class="icon-btn" id="current-loc-btn" title="Use current location" aria-label="Use current location">🎯</button>
+          <button class="icon-btn clear-btn" id="clear-pickup" title="Clear pickup" aria-label="Clear pickup">&times;</button>
+        </div>
+        <div id="pickup-suggestions" class="suggestions" role="listbox"></div>
+      </div>
+
+      <div id="via-list" class="via-list"></div>
+
+      <div class="swap-divider">
+        <button class="swap-btn" id="swap-locations-btn" title="Swap pickup and drop-off" aria-label="Swap pickup and drop-off">⇅</button>
+        <button class="add-stop-btn" id="add-via-btn" type="button" title="Add intermediate stop">+ Add Stop</button>
+      </div>
+
+      <div class="input-container">
+        <input class="location-input" type="text" id="dropoff" placeholder="Enter Drop-off Location (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
+        <div class="action-group">
+          <button class="icon-btn clear-btn" id="clear-dropoff" title="Clear drop-off" aria-label="Clear drop-off">&times;</button>
+        </div>
+        <div id="dropoff-suggestions" class="suggestions" role="listbox"></div>
+      </div>
+    </div>
+
+
+    <section class="booking-panel" id="booking-details">
+      <div id="bk-toast" role="alert"></div>
+      <div class="bk-grid">
+        <div class="bk-field"><label for="bkAdults">Adults</label>
+          <select id="bkAdults"><option>1</option><option selected>2</option><option>3</option></select></div>
+        <div class="bk-field"><label for="bkChildren">Children (12 &amp; below)</label>
+          <select id="bkChildren"><option selected>0</option><option>1</option><option>2</option></select></div>
+      </div>
+      <div class="bk-note">Perodua Bezza capacity: max <b>3 adults</b>, or <b>2 adults + 2 children</b>.</div>
+      <div class="bk-warn" id="bk-pax-warn"></div>
+      <div id="airport-fields" style="display:none">
+        <div class="flight-tabs">
+          <button type="button" id="btn-arrival" class="active">🛬 Arrival</button>
+          <button type="button" id="btn-departure">🛫 Departure</button>
+        </div>
+        <div class="bk-grid"><div class="bk-field bk-full"><label for="flightNum">Flight number (optional)</label>
+          <input id="flightNum" placeholder="e.g. MH360 / AK512" style="text-transform:uppercase"></div></div>
+        <div class="lug-grid">
+          <div class="lug-box"><b>Large</b>28-30 in · max 3<div class="lug-ctl"><button type="button" data-lug="luggageLarge" data-d="-1">−</button><span id="luggageLarge">0</span><button type="button" data-lug="luggageLarge" data-d="1">+</button></div></div>
+          <div class="lug-box"><b>Medium</b>24-26 in<div class="lug-ctl"><button type="button" data-lug="luggageMedium" data-d="-1">−</button><span id="luggageMedium">0</span><button type="button" data-lug="luggageMedium" data-d="1">+</button></div></div>
+          <div class="lug-box"><b>Hand carry</b>Cabin bag<div class="lug-ctl"><button type="button" data-lug="luggageSmall" data-d="-1">−</button><span id="luggageSmall">0</span><button type="button" data-lug="luggageSmall" data-d="1">+</button></div></div>
+        </div>
+      </div>
+      <button type="button" id="booking-submit">Preview Booking &amp; Fare →</button>
+      <p class="small-muted">Fare shown above includes tolls and is rounded. Confirm the route first by selecting pickup and drop-off from the suggestions.</p>
+    </section>
+    <div class="bk-modal" id="bk-modal" role="dialog" aria-modal="true" aria-label="Booking summary">
+      <div class="bk-modal-card"><h3>Booking Summary</h3><div id="bk-modal-body"></div>
+        <div class="bk-modal-actions"><button type="button" id="bk-close">Back</button>
+        <button type="button" id="bk-send">Send via WhatsApp</button></div>
+      </div>
+    </div>
+    <div id="loading-msg">Fetching routes &amp; tolls…</div>
+    <div id="error-msg" role="alert"></div>
+    <div id="inline-confirm-bar" class="inline-confirm-bar" role="region" aria-label="Confirmation required">
+      <span id="inline-confirm-text"></span>
+      <div class="inline-confirm-actions">
+        <button type="button" id="inline-confirm-yes" class="inline-confirm-yes">Confirm</button>
+        <button type="button" id="inline-confirm-no" class="inline-confirm-no">Cancel</button>
+      </div>
+    </div>
+    <div class="status-line" aria-live="polite">
+      <span id="route-status"></span>
+      <button id="retry-route-btn" class="retry-link" type="button" style="display:none">↻ Retry</button>
+    </div>
+
+    <div id="route-selector-container" aria-label="Available routes">
+      <div class="route-selector-header">
+        <span>Routes Sorted by Distance (km)</span>
+        <span id="route-count-badge"></span>
+      </div>
+      <div id="route-options-list"></div>
+      <button id="route-expand-btn" class="route-expand-btn" type="button" style="display:none" aria-expanded="false">Show all distinct routes</button>
+    </div>
+
+    <section id="result-card">
+      <div class="fare-header-row">
+        <div id="total-fare" class="fare-header">RM --</div>
+        <button class="pin-trip-btn" id="pin-trip-btn" type="button" title="Pin this route for quick reuse">📌 Pin Route</button>
+      </div>
+      <div id="pin-inline-bar" class="pin-inline-bar">
+        <input type="text" id="pin-label-input" placeholder="Shortcut label..." maxlength="48">
+        <button type="button" id="pin-inline-save" class="pin-inline-save">Save</button>
+        <button type="button" id="pin-inline-cancel" class="pin-inline-cancel">Cancel</button>
+      </div>
+      <div class="fare-meta">
+        <span id="fare-distance">0.0 km</span>
+        <span id="fare-duration">0 mins</span>
+      </div>
+
+      <details open>
+        <summary>Detailed Fare, Tolls &amp; Commission Breakdown</summary>
+        <div class="detail-row"><span>Distance fare</span><span id="calc-distance-fare">RM 0.00</span></div>
+        <div class="detail-row" id="urban-surcharge-row" style="display:none"><span>Urban / POI surcharge</span><span id="calc-urban-surcharge">RM 0.00</span></div>
+        <div class="detail-row" id="hill-surcharge-row" style="display:none"><span>Highland surcharge</span><span id="calc-hill-surcharge">RM 0.00</span></div>
+        <div class="detail-row" id="long-haul-incentive-row" style="display:none"><span>Long-haul / return contribution</span><span id="calc-long-haul-incentive">RM 0.00</span></div>
+        <div class="detail-row total-bold"><span>Exact transport fare</span><span id="calc-transport-fare" style="color:var(--primary-light)">RM 0.00</span></div>
+        <div class="detail-row" id="toll-summary-row"><span>Highway tolls (<span id="toll-plaza-count">0</span>)</span><span id="calc-toll-total">RM 0.00</span></div>
+        <div class="toll-breakdown-box" id="toll-breakdown-box">
+          <div id="toll-plaza-list"></div>
+          <div class="toll-override-bar">
+            <span>Toll mode / override:</span>
+            <div class="toll-override-controls">
+              <select id="toll-payment-select" title="Preferred HERE toll payment tariff">
+                <option value="transponder">TnG / RFID</option>
+                <option value="cash">Cash / Card</option>
+              </select>
+              <input type="number" id="toll-manual-input" min="0" step="0.10" placeholder="Auto RM" title="Override total toll in RM (leave blank for HERE auto)">
+            </div>
+          </div>
+        </div>
+        <div class="detail-row"><span>Exact total (fare + tolls)</span><span id="calc-exact-total">RM 0.00</span></div>
+        <div class="detail-row"><span>Rounding adjustment</span><span id="calc-rounding-adj">RM 0.00</span></div>
+        <div class="detail-row total-bold"><span>Customer quotation (rounded, incl. tolls &amp; charges)</span><span id="calc-customer-total" style="color:#fff">RM 0.00</span></div>
+        <div class="detail-row"><span>Admin commission (on fare)</span><span id="calc-deduction">RM 0.00</span></div>
+        <div class="detail-row driver-net-highlight"><span>Driver net collection (incl. tolls)</span><span id="driver-net-fare">RM 0.00</span></div>
+        <p class="detail-note" id="fare-policy-note"></p>
+      </details>
+
+      <div class="share-actions">
+        <button class="share-btn" id="copy-customer-btn" type="button">💬 Copy Customer Quote</button>
+        <button class="share-btn secondary" id="share-btn" type="button">📋 Copy Driver Log</button>
+        <button class="share-btn whatsapp-full" id="whatsapp-customer-btn" type="button">📲 Send Quote via WhatsApp</button>
+      </div>
+    </section>
+
+    <details id="settings-panel">
+      <summary>⚙️ Fare Settings &amp; Backup</summary>
+      <div class="settings-grid">
+        <label class="setting-field">Distance rate (RM/km)<input class="setting-input" id="setting-rate" type="number" min="0" step="0.01"></label>
+        <label class="setting-field">Minimum fare (RM)<input class="setting-input" id="setting-minimum" type="number" min="0" step="0.50"></label>
+        <label class="setting-field">Urban / POI surcharge (RM)<input class="setting-input" id="setting-urban" type="number" min="0" step="0.50"></label>
+        <label class="setting-field">Highland surcharge (RM)<input class="setting-input" id="setting-hill" type="number" min="0" step="0.50"></label>
+        <label class="setting-field">Long-haul trigger (km)<input class="setting-input" id="setting-longhaul-km" type="number" min="0" step="1"></label>
+        <label class="setting-field">Return contribution (%)<input class="setting-input" id="setting-longhaul-percent" type="number" min="0" max="100" step="1"></label>
+        <label class="setting-field">Return contribution cap (RM)<input class="setting-input" id="setting-longhaul-cap" type="number" min="0" step="1"></label>
+        <label class="setting-field">Admin commission (%)<input class="setting-input" id="setting-admin-percent" type="number" min="0" max="100" step="0.5"></label>
+        <label class="setting-field">Flat commission fee (RM)<input class="setting-input" id="setting-admin-min" type="number" min="0" step="0.10"></label>
+        <label class="setting-field">
+          Fare rounding
+          <select class="setting-input" id="setting-rounding">
+            <option value="100">Nearest RM1</option>
+            <option value="50">Nearest RM0.50</option>
+            <option value="10">Nearest RM0.10</option>
+            <option value="1">Exact sen</option>
+          </select>
+        </label>
+        <label class="setting-field">Offline road factor (1.00-2.00)<input class="setting-input" id="setting-offline-road-factor" type="number" min="1" max="2" step="0.05"></label>
+        <label class="setting-field">HERE API key (stored on this device only)<input class="setting-input" id="setting-here-api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste HERE API key"></label>
+      </div>
+      <div class="settings-actions">
+        <button id="save-settings-btn" type="button">Save settings</button>
+        <button id="reset-settings-btn" type="button">Restore defaults</button>
+        <button id="clear-history-btn" type="button">Clear saved routes</button>
+        <button id="export-backup-btn" type="button">Export JSON</button>
+        <button id="import-backup-btn" type="button">Import JSON</button>
+        <input id="import-backup-file" type="file" accept=".json,application/json" style="display:none">
+      </div>
+      <p class="small-muted">
+        Settings, saved routes, and your HERE API key are stored locally on this device only. The key is never included in JSON backups. Restrict it by referrer in the HERE console where possible.
+      </p>
+    </details>
+
+    <p class="small-muted">
+      Estimates are indicative. Final fares depend on actual route selection.
+    </p>
   </main>
+</div>
+
+<script type="text/javascript">
+(() => {
+  'use strict';
+
+  // No API key is embedded in this file. Kept in localStorage on this device only (never in JSON backups).
+  const HERE_API_KEY_STORAGE = 'rideshareMyHereApiKey';
+  const HERE_KEY_DISMISSED_KEY = 'rideshareMyHereKeyPromptDismissed';
+  function sanitizeApiKey(raw) {
+    const key = String(raw || '').trim();
+    return /^[A-Za-z0-9_-]{20,128}$/.test(key) ? key : '';
+  }
+  function loadHereApiKey() {
+    try { return sanitizeApiKey(localStorage.getItem(HERE_API_KEY_STORAGE)); }
+    catch { return ''; }
+  }
+  function saveHereApiKey(raw) {
+    const key = sanitizeApiKey(raw);
+    try {
+      if (key) {
+        localStorage.setItem(HERE_API_KEY_STORAGE, key);
+        sessionStorage.removeItem(HERE_KEY_DISMISSED_KEY);
+      } else {
+        localStorage.removeItem(HERE_API_KEY_STORAGE);
+      }
+    } catch {}
+    return key;
+  }
+  let HERE_API_KEY = loadHereApiKey();
+  const EXPECTED_HOST = 'zulkiflyilias-tech.github.io';
+
+  // All monetary values are stored and calculated as integer sen (cents).
+  const GUARANTEED_DRIVER_MIN_CENTS = 800;
+  const ADMIN_COMMISSION_THRESHOLD_CENTS = 1000;
+  const DEFAULT_SETTINGS = Object.freeze({
+    ratePerKm: 125,
+    minimumFare: GUARANTEED_DRIVER_MIN_CENTS,
+    urbanSurcharge: 300,
+    hillSurcharge: 2500,
+    longHaulTriggerKm: 100,
+    longHaulPercent: 20,
+    longHaulCap: 18000,
+    adminPercent: 15,
+    adminMinimum: 150,
+    roundingUnit: 100,
+    offlineRoadFactor: 1.30
+  });
+
+  const SETTINGS_KEY = 'rideshareMY.settings';
+  const ROUTES_STORAGE_KEY = 'rideshareMY.routes';
+  const TOLL_PREF_KEY = 'rideshareMY.tollPaymentPref';
+  const MAX_PINNED_ROUTES = 8;
+  const MAX_RECENT_ROUTES = 6;
+  const MAX_VIA_STOPS = 5;
+
+  // Coordinate zones for automatic surcharge detection (ensures map-tapped pins match dropdown picks)
+  const URBAN_SURCHARGE_ZONES = [
+    { name: 'KLCC', lat: 3.15785, lng: 101.71185, radiusKm: 1.2 },
+    { name: 'KL Sentral / NU Sentral', lat: 3.13412, lng: 101.68612, radiusKm: 1.0 },
+    { name: 'Mid Valley / The Gardens', lat: 3.11782, lng: 101.67741, radiusKm: 1.0 },
+    { name: 'KLIA Terminal 1 & 2', lat: 2.74880, lng: 101.69530, radiusKm: 3.5 }
+  ];
+
+  const HILL_SURCHARGE_ZONES = [
+    { name: 'Genting Highlands', lat: 3.42502, lng: 101.79451, radiusKm: 6.5 },
+    { name: 'Cameron Highlands', lat: 4.47180, lng: 101.37670, radiusKm: 12.0 },
+    { name: 'Fraser Hill', lat: 3.71190, lng: 101.73660, radiusKm: 5.0 }
+  ];
+
+  // Nationwide Malaysian Toll Plaza Coordinate Registry (resolves generic HERE "Malaysian Highway Toll Rate System" labels)
+  const MY_TOLL_PLAZAS = [
+    // NKVE / PLUS Central & Northbound (E1)
+    { name: 'Plaza Tol Bukit Raja', highway: 'NKVE (E1)', lat: 3.0762, lng: 101.4748 },
+    { name: 'Plaza Tol Setia Alam', highway: 'NKVE (E1)', lat: 3.0954, lng: 101.4758 },
+    { name: 'Plaza Tol Shah Alam', highway: 'NKVE (E1)', lat: 3.0844, lng: 101.5542 },
+    { name: 'Plaza Tol Subang', highway: 'NKVE (E1)', lat: 3.1118, lng: 101.5844 },
+    { name: 'Plaza Tol Damansara', highway: 'NKVE (E1)', lat: 3.1362, lng: 101.5924 },
+    { name: 'Plaza Tol Kota Damansara', highway: 'NKVE (E1)', lat: 3.1544, lng: 101.5882 },
+    { name: 'Plaza Tol Sungai Buloh', highway: 'PLUS (E1)', lat: 3.2148, lng: 101.5762 },
+    { name: 'Plaza Tol Jalan Duta', highway: 'NKVE (E1)', lat: 3.1738, lng: 101.6624 },
+    { name: 'Plaza Tol Rawang', highway: 'PLUS (E1)', lat: 3.3075, lng: 101.5495 },
+    { name: 'Plaza Tol Rawang Selatan', highway: 'PLUS (E1)', lat: 3.2982, lng: 101.5568 },
+    { name: 'Plaza Tol Sungai Buaya', highway: 'PLUS (E1)', lat: 3.3762, lng: 101.5548 },
+    { name: 'Plaza Tol Bukit Beruntung', highway: 'PLUS (E1)', lat: 3.4184, lng: 101.5564 },
+    { name: 'Plaza Tol Bukit Tagar', highway: 'PLUS (E1)', lat: 3.5324, lng: 101.5318 },
+    { name: 'Plaza Tol Lembah Beringin', highway: 'PLUS (E1)', lat: 3.5784, lng: 101.5348 },
+    { name: 'Plaza Tol Tanjung Malim', highway: 'PLUS (E1)', lat: 3.6812, lng: 101.5184 },
+    { name: 'Plaza Tol Behrang', highway: 'PLUS (E1)', lat: 3.7484, lng: 101.4488 },
+    { name: 'Plaza Tol Slim River', highway: 'PLUS (E1)', lat: 3.8344, lng: 101.3968 },
+    { name: 'Plaza Tol Sungkai', highway: 'PLUS (E1)', lat: 3.9964, lng: 101.3128 },
+    { name: 'Plaza Tol Bidor', highway: 'PLUS (E1)', lat: 4.1124, lng: 101.2848 },
+    { name: 'Plaza Tol Tapah', highway: 'PLUS (E1)', lat: 4.1984, lng: 101.2488 },
+    { name: 'Plaza Tol Gopeng', highway: 'PLUS (E1)', lat: 4.4684, lng: 101.1488 },
+    { name: 'Plaza Tol Simpang Pulai', highway: 'PLUS (E1)', lat: 4.5256, lng: 101.1328 },
+    { name: 'Plaza Tol Ipoh Selatan', highway: 'PLUS (E1)', lat: 4.5833, lng: 101.1437 },
+    { name: 'Plaza Tol Ipoh Utara (Jelapang)', highway: 'PLUS (E1)', lat: 4.6684, lng: 101.0748 },
+    { name: 'Plaza Tol Kuala Kangsar', highway: 'PLUS (E1)', lat: 4.7844, lng: 100.9168 },
+    { name: 'Plaza Tol Changkat Jering', highway: 'PLUS (E1)', lat: 4.7924, lng: 100.7288 },
+    { name: 'Plaza Tol Kamunting (Taiping Utara)', highway: 'PLUS (E1)', lat: 4.9124, lng: 100.7048 },
+    { name: 'Plaza Tol Bukit Merah', highway: 'PLUS (E1)', lat: 5.0284, lng: 100.6488 },
+    { name: 'Plaza Tol Alor Pongsu', highway: 'PLUS (E1)', lat: 5.0724, lng: 100.5888 },
+    { name: 'Plaza Tol Bandar Baharu', highway: 'PLUS (E1)', lat: 5.1344, lng: 100.5048 },
+    { name: 'Plaza Tol Jawi', highway: 'PLUS (E1)', lat: 5.2124, lng: 100.4948 },
+    { name: 'Plaza Tol Bukit Tambun', highway: 'PLUS (E1)', lat: 5.2684, lng: 100.4568 },
+    { name: 'Plaza Tol Juru', highway: 'PLUS (E1)', lat: 5.3144, lng: 100.4368 },
+    { name: 'Plaza Tol Sungai Dua', highway: 'PLUS (E1)', lat: 5.4424, lng: 100.4348 },
+    { name: 'Plaza Tol Bertam', highway: 'PLUS (E1)', lat: 5.5184, lng: 100.4488 },
+    { name: 'Plaza Tol Sungai Petani Selatan', highway: 'PLUS (E1)', lat: 5.6124, lng: 100.4788 },
+    { name: 'Plaza Tol Sungai Petani Utara', highway: 'PLUS (E1)', lat: 5.6764, lng: 100.5088 },
+    { name: 'Plaza Tol Gurun', highway: 'PLUS (E1)', lat: 5.8184, lng: 100.4848 },
+    { name: 'Plaza Tol Pendang', highway: 'PLUS (E1)', lat: 5.9844, lng: 100.4568 },
+    { name: 'Plaza Tol Alor Setar Selatan', highway: 'PLUS (E1)', lat: 6.0824, lng: 100.3768 },
+    { name: 'Plaza Tol Alor Setar Utara', highway: 'PLUS (E1)', lat: 6.1484, lng: 100.3888 },
+    { name: 'Plaza Tol Hutan Kampung', highway: 'PLUS (E1)', lat: 6.1824, lng: 100.4088 },
+    { name: 'Plaza Tol Jitra', highway: 'PLUS (E1)', lat: 6.2844, lng: 100.4228 },
+    { name: 'Plaza Tol Bukit Kayu Hitam', highway: 'PLUS (E1)', lat: 6.5084, lng: 100.4168 },
+    // Penang Bridges & BKE (E15 / E28 / E36)
+    { name: 'Plaza Tol Jambatan Pulau Pinang', highway: 'Penang Bridge (E36)', lat: 5.3624, lng: 100.3948 },
+    { name: 'Plaza Tol Jambatan Sultan Abdul Halim', highway: 'Penang 2nd Bridge (E28)', lat: 5.2344, lng: 100.4328 },
+    { name: 'Plaza Tol Kubang Semang', highway: 'BKE (E15)', lat: 5.4084, lng: 100.4648 },
+    { name: 'Plaza Tol Lunas', highway: 'BKE (E15)', lat: 5.4324, lng: 100.5488 },
+    // Federal Highway
+    { name: 'Plaza Tol Sungai Rasau', highway: 'Federal Highway', lat: 3.0582, lng: 101.4768 },
+    { name: 'Plaza Tol Batu Tiga', highway: 'Federal Highway', lat: 3.0738, lng: 101.5594 },
+    // PLUS Southern / KLIA / Melaka / Johor (E2)
+    { name: 'Plaza Tol Sungai Besi', highway: 'PLUS (E2)', lat: 3.0442, lng: 101.7062 },
+    { name: 'Plaza Tol UPM', highway: 'PLUS (E2)', lat: 2.9964, lng: 101.7278 },
+    { name: 'Plaza Tol Kajang', highway: 'PLUS (E2)', lat: 2.9762, lng: 101.7518 },
+    { name: 'Plaza Tol Bangi', highway: 'PLUS (E2)', lat: 2.9284, lng: 101.7664 },
+    { name: 'Plaza Tol Putra Mahkota', highway: 'PLUS (E2)', lat: 2.8832, lng: 101.7874 },
+    { name: 'Plaza Tol Southville City', highway: 'PLUS (E2)', lat: 2.9044, lng: 101.7768 },
+    { name: 'Plaza Tol Nilai', highway: 'PLUS (E2)', lat: 2.8184, lng: 101.8022 },
+    { name: 'Plaza Tol Bandar Ainsdale', highway: 'PLUS (E2)', lat: 2.7424, lng: 101.8948 },
+    { name: 'Plaza Tol Seremban', highway: 'PLUS (E2)', lat: 2.7124, lng: 101.9162 },
+    { name: 'Plaza Tol Port Dickson', highway: 'PLUS (E2)', lat: 2.6744, lng: 101.9388 },
+    { name: 'Plaza Tol Senawang', highway: 'PLUS (E2)', lat: 2.6624, lng: 101.9848 },
+    { name: 'Plaza Tol Pedas / Linggi', highway: 'PLUS (E2)', lat: 2.5844, lng: 102.0448 },
+    { name: 'Plaza Tol Simpang Ampat (Alor Gajah)', highway: 'PLUS (E2)', lat: 2.4424, lng: 102.1848 },
+    { name: 'Plaza Tol Ayer Keroh', highway: 'PLUS (E2)', lat: 2.3124, lng: 102.3148 },
+    { name: 'Plaza Tol Jasin', highway: 'PLUS (E2)', lat: 2.2644, lng: 102.4488 },
+    { name: 'Plaza Tol Tangkak', highway: 'PLUS (E2)', lat: 2.2484, lng: 102.5368 },
+    { name: 'Plaza Tol Bukit Gambir', highway: 'PLUS (E2)', lat: 2.1844, lng: 102.6748 },
+    { name: 'Plaza Tol Pagoh', highway: 'PLUS (E2)', lat: 2.1344, lng: 102.7748 },
+    { name: 'Plaza Tol Yong Peng Utara', highway: 'PLUS (E2)', lat: 2.0424, lng: 103.0548 },
+    { name: 'Plaza Tol Yong Peng Selatan', highway: 'PLUS (E2)', lat: 1.9824, lng: 103.0748 },
+    { name: 'Plaza Tol Ayer Hitam (Johor)', highway: 'PLUS (E2)', lat: 1.9084, lng: 103.1768 },
+    { name: 'Plaza Tol Machap', highway: 'PLUS (E2)', lat: 1.8744, lng: 103.2488 },
+    { name: 'Plaza Tol Simpang Renggam', highway: 'PLUS (E2)', lat: 1.8124, lng: 103.3048 },
+    { name: 'Plaza Tol Sedenak', highway: 'PLUS (E2)', lat: 1.7124, lng: 103.5248 },
+    { name: 'Plaza Tol Kulai', highway: 'PLUS (E2)', lat: 1.6444, lng: 103.5748 },
+    { name: 'Plaza Tol Senai Utara', highway: 'PLUS (E2)', lat: 1.6124, lng: 103.6148 },
+    { name: 'Plaza Tol Skudai', highway: 'PLUS (E2)', lat: 1.5644, lng: 103.6548 },
+    { name: 'Plaza Tol Kempas', highway: 'PLUS (E2)', lat: 1.5344, lng: 103.7148 },
+    { name: 'Plaza Tol Bangunan Sultan Iskandar (CIQ)', highway: 'EDL / Causeway (E14)', lat: 1.4644, lng: 103.7648 },
+    { name: 'Plaza Tol Perling', highway: 'LINKEDUA (E3)', lat: 1.4744, lng: 103.6848 },
+    { name: 'Plaza Tol Lima Kedai', highway: 'LINKEDUA (E3)', lat: 1.4844, lng: 103.6148 },
+    { name: 'Plaza Tol Tanjung Kupang (Second Link)', highway: 'LINKEDUA (E3)', lat: 1.3744, lng: 103.6048 },
+    { name: 'Plaza Tol Senai (SDE)', highway: 'Senai-Desaru (E22)', lat: 1.5944, lng: 103.6748 },
+    { name: 'Plaza Tol Ulu Tiram', highway: 'Senai-Desaru (E22)', lat: 1.5844, lng: 103.8248 },
+    { name: 'Plaza Tol Cahaya Baru', highway: 'Senai-Desaru (E22)', lat: 1.5344, lng: 103.9348 },
+    { name: 'Plaza Tol Penawar', highway: 'Senai-Desaru (E22)', lat: 1.5444, lng: 104.2048 },
+    { name: 'Plaza Tol KLIA', highway: 'ELITE / KLIA (E6)', lat: 2.7712, lng: 101.7018 },
+    // ELITE (E6)
+    { name: 'Plaza Tol USJ', highway: 'ELITE (E6)', lat: 3.0282, lng: 101.5764 },
+    { name: 'Plaza Tol Seafield', highway: 'ELITE (E6)', lat: 3.0474, lng: 101.5724 },
+    { name: 'Plaza Tol Putra Heights', highway: 'ELITE (E6)', lat: 2.9924, lng: 101.5748 },
+    { name: 'Plaza Tol Saujana Putra', highway: 'ELITE (E6)', lat: 2.9524, lng: 101.5844 },
+    { name: 'Plaza Tol Putrajaya', highway: 'ELITE (E6)', lat: 2.9124, lng: 101.6224 },
+    { name: 'Plaza Tol Bandar Serenia', highway: 'ELITE (E6)', lat: 2.8364, lng: 101.6782 },
+    // LEKAS (E21) & Seremban-PD (E29)
+    { name: 'Plaza Tol Kajang Selatan', highway: 'LEKAS (E21)', lat: 2.9684, lng: 101.8248 },
+    { name: 'Plaza Tol Semenyih', highway: 'LEKAS (E21)', lat: 2.9344, lng: 101.8548 },
+    { name: 'Plaza Tol Pajam', highway: 'LEKAS (E21)', lat: 2.8424, lng: 101.8648 },
+    { name: 'Plaza Tol Mantin', highway: 'LEKAS (E21)', lat: 2.8124, lng: 101.9048 },
+    { name: 'Plaza Tol Setul', highway: 'LEKAS (E21)', lat: 2.7744, lng: 101.9448 },
+    { name: 'Plaza Tol Ampangan', highway: 'LEKAS (E21)', lat: 2.7324, lng: 101.9748 },
+    { name: 'Plaza Tol Mambau', highway: 'SPDH (E29)', lat: 2.6744, lng: 101.8948 },
+    { name: 'Plaza Tol Lukut', highway: 'SPDH (E29)', lat: 2.5744, lng: 101.8348 },
+    // LDP (E11)
+    { name: 'Plaza Tol Penchala', highway: 'LDP (E11)', lat: 3.1622, lng: 101.6178 },
+    { name: 'Plaza Tol Petaling Jaya', highway: 'LDP (E11)', lat: 3.0844, lng: 101.6134 },
+    { name: 'Plaza Tol Puchong Utara', highway: 'LDP (E11)', lat: 3.0254, lng: 101.6148 },
+    { name: 'Plaza Tol Puchong Selatan', highway: 'LDP (E11)', lat: 2.9814, lng: 101.6228 },
+    // KESAS (E5)
+    { name: 'Plaza Tol Kemuning', highway: 'KESAS (E5)', lat: 3.0014, lng: 101.5318 },
+    { name: 'Plaza Tol Sunway', highway: 'KESAS (E5)', lat: 3.0594, lng: 101.6084 },
+    { name: 'Plaza Tol Awan Besar', highway: 'KESAS (E5)', lat: 3.0634, lng: 101.6718 },
+    { name: 'Plaza Tol Awan Kecil', highway: 'KESAS (E5)', lat: 3.0628, lng: 101.6664 },
+    // SPRINT (E23)
+    { name: 'Plaza Tol Pantai', highway: 'SPRINT (E23)', lat: 3.1224, lng: 101.6648 },
+    { name: 'Plaza Tol Damansara (SPRINT)', highway: 'SPRINT (E23)', lat: 3.1332, lng: 101.6264 },
+    { name: 'Plaza Tol Bukit Kiara', highway: 'SPRINT (E23)', lat: 3.1494, lng: 101.6448 },
+    // NPE (E10)
+    { name: 'Plaza Tol Pantai Dalam', highway: 'NPE (E10)', lat: 3.0994, lng: 101.6694 },
+    { name: 'Plaza Tol PJS 2', highway: 'NPE (E10)', lat: 3.0814, lng: 101.6424 },
+    { name: 'Plaza Tol PJS 5', highway: 'NPE (E10)', lat: 3.0764, lng: 101.6224 },
+    // MEX (E20)
+    { name: 'Plaza Tol Salak South', highway: 'MEX (E20)', lat: 3.0954, lng: 101.7038 },
+    { name: 'Plaza Tol Seri Kembangan', highway: 'MEX (E20)', lat: 3.0084, lng: 101.6768 },
+    { name: 'Plaza Tol Putrajaya (MEX)', highway: 'MEX (E20)', lat: 2.9434, lng: 101.6654 },
+    // DUKE (E33) & AKLEH (E12) & Guthrie (E35) & LATAR (E25) & WCE (E32)
+    { name: 'Plaza Tol Ayer Panas', highway: 'DUKE (E33)', lat: 3.1924, lng: 101.7168 },
+    { name: 'Plaza Tol Sentul Pasar', highway: 'DUKE (E33)', lat: 3.1944, lng: 101.6938 },
+    { name: 'Plaza Tol Batu', highway: 'DUKE (E33)', lat: 3.2044, lng: 101.6748 },
+    { name: 'Plaza Tol Segambut', highway: 'DUKE (E33)', lat: 3.1864, lng: 101.6668 },
+    { name: 'Plaza Tol Dato Keramat', highway: 'AKLEH (E12)', lat: 3.1634, lng: 101.7324 },
+    { name: 'Plaza Tol Bukit Jelutong', highway: 'Guthrie (E35)', lat: 3.1084, lng: 101.5348 },
+    { name: 'Plaza Tol Elmina', highway: 'Guthrie (E35)', lat: 3.1684, lng: 101.5184 },
+    { name: 'Plaza Tol Lagong', highway: 'Guthrie (E35)', lat: 3.2424, lng: 101.5364 },
+    { name: 'Plaza Tol Kuang', highway: 'LATAR (E25)', lat: 3.2684, lng: 101.5248 },
+    { name: 'Plaza Tol Kundang', highway: 'LATAR (E25)', lat: 3.2764, lng: 101.5084 },
+    { name: 'Plaza Tol Ijok', highway: 'LATAR (E25)', lat: 3.3144, lng: 101.4184 },
+    { name: 'Plaza Tol Kapar', highway: 'WCE (E32)', lat: 3.1364, lng: 101.3918 },
+    { name: 'Plaza Tol Bukit Raja Selatan', highway: 'WCE (E32)', lat: 3.0734, lng: 101.4648 },
+    { name: 'Plaza Tol Assam Jawa', highway: 'WCE (E32)', lat: 3.3044, lng: 101.3148 },
+    { name: 'Plaza Tol Hutan Melintang', highway: 'WCE (E32)', lat: 3.8844, lng: 100.9448 },
+    { name: 'Plaza Tol Teluk Intan', highway: 'WCE (E32)', lat: 4.0144, lng: 101.0348 },
+    { name: 'Plaza Tol Lekir', highway: 'WCE (E32)', lat: 4.1344, lng: 100.7448 },
+    { name: 'Plaza Tol Sitiawan', highway: 'WCE (E32)', lat: 4.2144, lng: 100.7148 },
+    { name: 'Plaza Tol Trong', highway: 'WCE (E32)', lat: 4.7044, lng: 100.7148 },
+    { name: 'Plaza Tol Taiping Selatan', highway: 'WCE (E32)', lat: 4.7944, lng: 100.7248 },
+    // KL-Karak (E8), Genting Sempah Entry & East Coast LPT1 / LPT2 (E8)
+    { name: 'Plaza Tol Gombak', highway: 'KL-Karak (E8)', lat: 3.2484, lng: 101.7258 },
+    { name: 'Genting Sempah Tunnel / Genting Highlands Entry', highway: 'KL-Karak / Genting Entry (E8)', lat: 3.3522, lng: 101.7785 },
+    { name: 'Plaza Tol Bentong', highway: 'KL-Karak (E8)', lat: 3.4984, lng: 101.8848 },
+    { name: 'Plaza Tol Karak', highway: 'LPT1 (E8)', lat: 3.4284, lng: 102.0448 },
+    { name: 'Plaza Tol Lanchang', highway: 'LPT1 (E8)', lat: 3.5144, lng: 102.1848 },
+    { name: 'Plaza Tol Temerloh', highway: 'LPT1 (E8)', lat: 3.4844, lng: 102.4148 },
+    { name: 'Plaza Tol Chenor', highway: 'LPT1 (E8)', lat: 3.5444, lng: 102.6148 },
+    { name: 'Plaza Tol Maran', highway: 'LPT1 (E8)', lat: 3.5944, lng: 102.7848 },
+    { name: 'Plaza Tol Sri Jaya', highway: 'LPT1 (E8)', lat: 3.6644, lng: 102.9048 },
+    { name: 'Plaza Tol Gambang', highway: 'LPT1 (E8)', lat: 3.7244, lng: 103.1048 },
+    { name: 'Plaza Tol Kuantan', highway: 'LPT1 (E8)', lat: 3.8344, lng: 103.2448 },
+    { name: 'Plaza Tol Jabor', highway: 'LPT2 (E8)', lat: 3.9344, lng: 103.3048 },
+    { name: 'Plaza Tol Cheneh', highway: 'LPT2 (E8)', lat: 4.1344, lng: 103.2848 },
+    { name: 'Plaza Tol Chukai (Kemaman)', highway: 'LPT2 (E8)', lat: 4.2444, lng: 103.3348 },
+    { name: 'Plaza Tol Kijal', highway: 'LPT2 (E8)', lat: 4.3544, lng: 103.3948 },
+    { name: 'Plaza Tol Kerteh', highway: 'LPT2 (E8)', lat: 4.5044, lng: 103.3848 },
+    { name: 'Plaza Tol Paka', highway: 'LPT2 (E8)', lat: 4.6244, lng: 103.3748 },
+    { name: 'Plaza Tol Dungun', highway: 'LPT2 (E8)', lat: 4.7444, lng: 103.3448 },
+    { name: 'Plaza Tol Bukit Besi', highway: 'LPT2 (E8)', lat: 4.7644, lng: 103.2148 },
+    { name: 'Plaza Tol Ajil', highway: 'LPT2 (E8)', lat: 5.0644, lng: 103.0948 },
+    { name: 'Plaza Tol Telemung', highway: 'LPT2 (E8)', lat: 5.2144, lng: 103.0448 },
+    { name: 'Plaza Tol Kuala Terengganu (Gemuroh)', highway: 'LPT2 (E8)', lat: 5.3444, lng: 103.0348 },
+    // SKVE (E26) & SILK (E18) & Grand Saga (E7)
+    { name: 'Plaza Tol Ayer Hitam', highway: 'SKVE (E26)', lat: 2.9764, lng: 101.6448 },
+    { name: 'Plaza Tol Telok Panglima Garang', highway: 'SKVE (E26)', lat: 2.9244, lng: 101.4848 },
+    { name: 'Plaza Tol Pulau Indah', highway: 'SKVE (E26)', lat: 2.9324, lng: 101.3568 },
+    { name: 'Plaza Tol Sungai Ramal', highway: 'SILK (E18)', lat: 2.9824, lng: 101.7668 },
+    { name: 'Plaza Tol Bukit Kajang', highway: 'SILK (E18)', lat: 2.9884, lng: 101.8028 },
+    { name: 'Plaza Tol Sungai Long', highway: 'SILK (E18)', lat: 3.0384, lng: 101.7928 },
+    { name: 'Plaza Tol Batu 9 Cheras', highway: 'Grand Saga (E7)', lat: 3.0724, lng: 101.7648 },
+    { name: 'Plaza Tol Batu 11 Cheras', highway: 'Grand Saga (E7)', lat: 3.0464, lng: 101.7718 }
+  ];
+
+  // Curated Malaysian Hubs with GrabMaps-style Entrance / Drop-off Points & Aliases
+  const MY_QUICK_PLACES = [
+    {
+      title: 'KLCC / PETRONAS Twin Towers',
+      address: 'Persiaran KLCC, 50088 Kuala Lumpur',
+      aliases: ['klcc', 'suria klcc', 'petronas twin towers', 'menara petronas'],
+      lat: 3.157850, lng: 101.711850, cat: 'Landmark & Mall',
+      entrances: [
+        { label: 'Ramlee Entrance - Suria KLCC', preferred: true, title: 'Ramlee Entrance - Suria KLCC, Kuala Lumpur', lat: 3.157420, lng: 101.711310 },
+        { label: 'Ampang Entrance - Suria KLCC', title: 'Ampang Entrance - Suria KLCC, Kuala Lumpur', lat: 3.158650, lng: 101.712480 },
+        { label: 'KLCC LRT Station', title: 'KLCC LRT Station, Jalan Ampang, Kuala Lumpur', lat: 3.159120, lng: 101.713320 }
+      ]
+    },
+    {
+      title: 'KLIA Terminal 1',
+      address: '64000 Sepang, Selangor',
+      aliases: ['klia', 'klia1', 'klia 1', 'kuala lumpur international airport'],
+      lat: 2.754420, lng: 101.704210, cat: 'Airport',
+      entrances: [
+        { label: 'Level 5 Departure Drop-off', preferred: true, title: 'KLIA Terminal 1 Level 5 Departure, Sepang', lat: 2.754820, lng: 101.704510 },
+        { label: 'Level 1 E-Hailing Pick-up (Door 3/4)', title: 'KLIA Terminal 1 Level 1 E-Hailing Pick-up, Sepang', lat: 2.753910, lng: 101.703820 }
+      ]
+    },
+    {
+      title: 'KLIA Terminal 2 (klia2)',
+      address: '64000 Sepang, Selangor',
+      aliases: ['klia2', 'klia 2', 'gateway klia2'],
+      lat: 2.743210, lng: 101.686420, cat: 'Airport',
+      entrances: [
+        { label: 'Level 3 Departure Drop-off', preferred: true, title: 'KLIA Terminal 2 Level 3 Departure, Sepang', lat: 2.743510, lng: 101.686710 },
+        { label: 'Level 1 Transportation Hub (E-Hailing)', title: 'KLIA Terminal 2 Level 1 E-Hailing Hub, Sepang', lat: 2.742850, lng: 101.686120 }
+      ]
+    },
+    {
+      title: 'KL Sentral',
+      address: 'Brickfields, 50470 Kuala Lumpur',
+      aliases: ['kl sentral', 'nu sentral', 'stesen sentral'],
+      lat: 3.134120, lng: 101.686120, cat: 'Transit Hub',
+      entrances: [
+        { label: 'Main Entrance (Departure Hall)', preferred: true, title: 'KL Sentral Main Entrance, Brickfields, KL', lat: 3.134410, lng: 101.686350 },
+        { label: 'NU Sentral Main Drop-off', title: 'NU Sentral Shopping Centre, Brickfields, KL', lat: 3.133150, lng: 101.687210 }
+      ]
+    },
+    {
+      title: 'Mid Valley Megamall',
+      address: 'Lingkaran Syed Putra, 59200 Kuala Lumpur',
+      aliases: ['mid valley', 'midvalley', 'the gardens'],
+      lat: 3.117820, lng: 101.677410, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'North Court Entrance', preferred: true, title: 'Mid Valley Megamall North Court, Kuala Lumpur', lat: 3.118820, lng: 101.677620 },
+        { label: 'South Court / Cititel Entrance', title: 'Mid Valley Megamall South Court, Kuala Lumpur', lat: 3.116710, lng: 101.677120 },
+        { label: 'The Gardens Mall North Entrance', title: 'The Gardens Mall, Mid Valley City, Kuala Lumpur', lat: 3.119120, lng: 101.676110 }
+      ]
+    },
+    {
+      title: '1 Utama Shopping Centre',
+      address: 'Bandar Utama, 47800 Petaling Jaya, Selangor',
+      aliases: ['1 utama', 'one utama', '1u'],
+      lat: 3.148210, lng: 101.615820, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'New Wing Highstreet Entrance', preferred: true, title: '1 Utama New Wing Entrance, Petaling Jaya', lat: 3.149620, lng: 101.615410 },
+        { label: 'Old Wing Jaya Grocer Entrance', title: '1 Utama Old Wing Entrance, Petaling Jaya', lat: 3.146810, lng: 101.616320 }
+      ]
+    },
+    {
+      title: 'Sunway Pyramid',
+      address: 'Bandar Sunway, 47500 Subang Jaya, Selangor',
+      aliases: ['sunway pyramid', 'sunway lagoon', 'sunway'],
+      lat: 3.073120, lng: 101.607510, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'Main Lion Entrance', preferred: true, title: 'Sunway Pyramid Main Entrance, Subang Jaya', lat: 3.073310, lng: 101.607820 },
+        { label: 'Blue Atrium / Oasis Boulevard', title: 'Sunway Pyramid Blue Atrium, Subang Jaya', lat: 3.072120, lng: 101.606810 }
+      ]
+    },
+    {
+      title: 'IOI City Mall',
+      address: 'Lebuh IRC, IOI Resort City, 62502 Putrajaya',
+      aliases: ['ioi city mall', 'ioi putrajaya'],
+      lat: 2.970420, lng: 101.713810, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'West Wing Main Drop-off', preferred: true, title: 'IOI City Mall West Wing, Putrajaya', lat: 2.970810, lng: 101.712820 },
+        { label: 'East Wing Symphony Walk', title: 'IOI City Mall East Wing, Putrajaya', lat: 2.969820, lng: 101.715210 }
+      ]
+    },
+    {
+      title: 'Setia City Mall',
+      address: 'Setia Alam, 40170 Shah Alam, Selangor',
+      aliases: ['setia city mall', 'scm', 'setia alam'],
+      lat: 3.109240, lng: 101.460110, cat: 'Shopping Mall',
+      entrances: [
+        { label: 'Main Drop-off (Park Entrance)', preferred: true, title: 'Setia City Mall Main Entrance, Setia Alam', lat: 3.109410, lng: 101.460420 }
+      ]
+    },
+    {
+      title: 'Setia Alam Township',
+      address: '40170 Shah Alam, Selangor',
+      aliases: ['setia alam', 'setia prima', 'setia taipan'],
+      lat: 3.101850, lng: 101.464820, cat: 'Township'
+    },
+    {
+      title: 'Subang Airport (Sultan Abdul Aziz Shah Airport)',
+      address: '47200 Subang, Selangor',
+      aliases: ['subang airport', 'szb', 'skypark'],
+      lat: 3.130620, lng: 101.554410, cat: 'Airport'
+    },
+    {
+      title: 'Genting Highlands',
+      address: '69000 Genting Highlands, Pahang',
+      aliases: ['genting', 'first world', 'skyavenue', 'genting highlands', 'awana', 'ghpo', 'gohtong jaya', 'genting sempah'],
+      lat: 3.425020, lng: 101.794510, cat: 'Highland Resort',
+      entrances: [
+        { label: 'First World Hotel / SkyAvenue', preferred: true, title: 'First World Hotel, Genting Highlands, Pahang', lat: 3.425020, lng: 101.794510 },
+        { label: 'Awana SkyCentral / GHPO', title: 'Genting Highlands Premium Outlets (GHPO), Genting Highlands', lat: 3.404120, lng: 101.783410 },
+        { label: 'Genting Sempah Entry (Karak E8)', title: 'Genting Sempah Entry / Rest Area, Bentong, Pahang', lat: 3.352210, lng: 101.778510 }
+      ]
+    },
+    {
+      title: 'Penang International Airport (PEN)',
+      address: '11900 Bayan Lepas, Pulau Pinang',
+      aliases: ['penang airport', 'pen', 'bayan lepas airport'],
+      lat: 5.297140, lng: 100.276860, cat: 'Airport'
+    },
+    {
+      title: 'Putrajaya Sentral',
+      address: 'Presint 7, 62250 Putrajaya',
+      aliases: ['putrajaya sentral', 'erl putrajaya'],
+      lat: 2.931420, lng: 101.670810, cat: 'Transit Hub'
+    },
+    {
+      title: 'Bandar Puteri Puchong',
+      address: '47100 Puchong, Selangor',
+      aliases: ['bandar puteri', 'puchong'],
+      lat: 3.021840, lng: 101.616620, cat: 'Township'
+    },
+    {
+      title: 'Bandar Baru Klang / Klang Parade',
+      address: '41150 Klang, Selangor',
+      aliases: ['klang parade', 'bandar baru klang', 'klang'],
+      lat: 3.064210, lng: 101.466420, cat: 'Township'
+    },
+    {
+      title: 'Kapar Town',
+      address: '42200 Kapar, Klang, Selangor',
+      aliases: ['kapar', 'pekan kapar'],
+      lat: 3.138420, lng: 101.375210, cat: 'Township'
+    },
+    {
+      title: 'Shah Alam Seksyen 7',
+      address: '40000 Shah Alam, Selangor',
+      aliases: ['seksyen 7', 'i-city', 'icity', 'uitm shah alam'],
+      lat: 3.071820, lng: 101.488210, cat: 'Township'
+    },
+    {
+      title: 'Rawang Town',
+      address: '48000 Rawang, Selangor',
+      aliases: ['rawang'],
+      lat: 3.321210, lng: 101.576420, cat: 'Township'
+    },
+    {
+      title: 'Batu Caves',
+      address: '68100 Batu Caves, Selangor',
+      aliases: ['batu caves'],
+      lat: 3.237420, lng: 101.683810, cat: 'Landmark'
+    }
+  ];
+
+  function loadTollPaymentPref() {
+    try {
+      const v = localStorage.getItem(TOLL_PREF_KEY);
+      return v === 'cash' ? 'cash' : 'transponder';
+    } catch { return 'transponder'; }
+  }
+  function saveTollPaymentPref(pref) {
+    try { localStorage.setItem(TOLL_PREF_KEY, pref === 'cash' ? 'cash' : 'transponder'); } catch {}
+  }
+
+  const state = {
+    settings: loadSettings(),
+    pickup: null,
+    dropoff: null,
+    vias: [],
+    viaSeq: 0,
+    routes: [],
+    selectedRouteIndex: 0,
+    routeListExpanded: false,
+    activeField: 'pickup',
+    lastCalc: null,
+    pendingConfirm: null,
+    fetchAbortCtrl: null,
+    userGeo: null,
+    tollPaymentPref: loadTollPaymentPref(),
+    manualTollCents: null
+  };
+
+  const $ = id => document.getElementById(id);
+  const el = {
+    pickup: $('pickup'),
+    dropoff: $('dropoff'),
+    clearPickup: $('clear-pickup'),
+    clearDropoff: $('clear-dropoff'),
+    pickupSug: $('pickup-suggestions'),
+    dropoffSug: $('dropoff-suggestions'),
+    viaList: $('via-list'),
+    addViaBtn: $('add-via-btn'),
+    loading: $('loading-msg'),
+    error: $('error-msg'),
+    confirmBar: $('inline-confirm-bar'),
+    confirmText: $('inline-confirm-text'),
+    confirmYes: $('inline-confirm-yes'),
+    confirmNo: $('inline-confirm-no'),
+    status: $('route-status'),
+    retryBtn: $('retry-route-btn'),
+    routeBox: $('route-selector-container'),
+    routeList: $('route-options-list'),
+    routeCount: $('route-count-badge'),
+    routeExpandBtn: $('route-expand-btn'),
+    resultCard: $('result-card'),
+    quickBar: $('quick-bar'),
+    mapHintBadge: $('map-hint-badge'),
+    mapHostBadge: $('map-host-badge'),
+    tollPaymentSelect: $('toll-payment-select'),
+    tollManualInput: $('toll-manual-input'),
+    apiKeyBanner: $('api-key-banner')
+  };
+
+  function rm(cents) { return 'RM ' + (Math.round(Number(cents || 0)) / 100).toFixed(2); }
+  function formatDistanceKm(value) {
+    const km = Number(value);
+    return (Number.isFinite(km) ? (Math.round((km + Number.EPSILON) * 10) / 10) : 0).toFixed(1);
+  }
+  function roundByCents(cents, unitCents) {
+    const value = Math.round(Number(cents) || 0);
+    const unit = Math.max(1, Math.round(Number(unitCents) || 1));
+    return Math.round(value / unit) * unit;
+  }
+  const rmToCents = value => Math.round((Number(value) || 0) * 100);
+  const centsToRm = value => (Math.round(Number(value) || 0) / 100);
+  function escHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function isValidCoordPoint(pt) {
+    return Boolean(
+      pt &&
+      typeof pt === 'object' &&
+      typeof pt.title === 'string' &&
+      pt.title.trim().length > 0 &&
+      Number.isFinite(Number(pt.lat)) &&
+      Number.isFinite(Number(pt.lng)) &&
+      Math.abs(Number(pt.lat)) <= 90 &&
+      Math.abs(Number(pt.lng)) <= 180
+    );
+  }
+
+  function sanitizeRouteRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (!isValidCoordPoint(raw.pickup) || !isValidCoordPoint(raw.dropoff)) return null;
+    const cleanVias = Array.isArray(raw.vias)
+      ? raw.vias.filter(isValidCoordPoint).slice(0, MAX_VIA_STOPS).map(v => ({
+          title: v.title.trim(),
+          lat: Number(v.lat),
+          lng: Number(v.lng)
+        }))
+      : [];
+    return {
+      label: typeof raw.label === 'string' ? raw.label.trim().slice(0, 48) : '',
+      pickup: {
+        title: raw.pickup.title.trim(),
+        lat: Number(raw.pickup.lat),
+        lng: Number(raw.pickup.lng)
+      },
+      dropoff: {
+        title: raw.dropoff.title.trim(),
+        lat: Number(raw.dropoff.lat),
+        lng: Number(raw.dropoff.lng)
+      },
+      vias: cleanVias
+    };
+  }
+
+  // Haversine straight-line distance in km
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    if ([lat1, lng1, lat2, lng2].some(v => v == null || !Number.isFinite(Number(v)))) return null;
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function isPointInZones(pt, zones) {
+    if (!pt || !Number.isFinite(Number(pt.lat)) || !Number.isFinite(Number(pt.lng))) return false;
+    return zones.some(z => {
+      const dist = haversineKm(Number(pt.lat), Number(pt.lng), z.lat, z.lng);
+      return dist != null && dist <= z.radiusKm;
+    });
+  }
+
+  function formatProximityBadge(km) {
+    if (km == null || !Number.isFinite(km)) return '';
+    if (km < 1) return Math.max(50, Math.round(km * 1000 / 10) * 10) + ' m';
+    if (km < 10) return km.toFixed(1) + ' km';
+    return Math.round(km) + ' km';
+  }
+
+  // Entity-safe highlighting: match on raw string first, then escape segments individually
+  function highlightMatch(text, query) {
+    const raw = String(text || '');
+    const tokens = String(query || '').trim().split(/\s+/).filter(t => t.length >= 2);
+    if (!tokens.length) return escHtml(raw);
+    const escapedTokens = tokens.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const regex = new RegExp(`(${escapedTokens.join('|')})`, 'gi');
+    const parts = raw.split(regex);
+    return parts.map((part, idx) => (idx % 2 === 1 ? `<mark>${escHtml(part)}</mark>` : escHtml(part))).join('');
+  }
+
+  function getCategoryIcon(cat, sourceType) {
+    if (sourceType === 'pinned') return { icon: '📌', cls: 'pinned' };
+    if (sourceType === 'recent') return { icon: '🕒', cls: 'recent' };
+    const c = String(cat || '').toLowerCase();
+    if (c.includes('airport')) return { icon: '✈️', cls: 'hub' };
+    if (c.includes('rail') || c.includes('transit') || c.includes('station') || c.includes('lrt') || c.includes('mrt')) return { icon: '🚆', cls: 'hub' };
+    if (c.includes('mall') || c.includes('shop')) return { icon: '🛍️', cls: '' };
+    if (c.includes('hotel') || c.includes('resort')) return { icon: '🏨', cls: '' };
+    if (c.includes('hospital') || c.includes('clinic')) return { icon: '🏥', cls: '' };
+    if (c.includes('landmark') || c.includes('park')) return { icon: '🏛️', cls: '' };
+    return { icon: '📍', cls: '' };
+  }
+
+  function setActiveField(field) {
+    state.activeField = field === 'dropoff' ? 'dropoff' : 'pickup';
+    if (el.mapHintBadge) {
+      el.mapHintBadge.textContent = state.activeField === 'dropoff'
+        ? 'Tap map to set Drop-off pin'
+        : 'Tap map to set Pickup pin';
+    }
+  }
+
+  function showConfirm(message, onYes) {
+    el.confirmText.textContent = message;
+    state.pendingConfirm = onYes;
+    el.confirmBar.style.display = 'flex';
+  }
+  el.confirmYes.onclick = () => {
+    const fn = state.pendingConfirm;
+    state.pendingConfirm = null;
+    el.confirmBar.style.display = 'none';
+    if (fn) fn();
+  };
+  el.confirmNo.onclick = () => {
+    state.pendingConfirm = null;
+    el.confirmBar.style.display = 'none';
+  };
+
+  function flashCopied(btn, originalText) {
+    btn.classList.add('copied');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.textContent = originalText;
+    }, 1500);
+  }
+
+  function sanitizeSettings(raw) {
+    const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const isCentData = source.moneyUnit === 'cents';
+    const money = (key, min, max) => {
+      const fallback = DEFAULT_SETTINGS[key];
+      const rawValue = source[key] == null ? null : Number(source[key]);
+      if (rawValue == null || !Number.isFinite(rawValue)) return fallback;
+      const cents = isCentData ? Math.round(rawValue) : rmToCents(rawValue);
+      return Math.min(max, Math.max(min, cents));
+    };
+    const number = (key, min, max) => {
+      const candidate = source[key] == null ? DEFAULT_SETTINGS[key] : Number(source[key]);
+      return Number.isFinite(candidate) ? Math.min(max, Math.max(min, candidate)) : DEFAULT_SETTINGS[key];
+    };
+    const rawRounding = source.roundingUnit == null ? DEFAULT_SETTINGS.roundingUnit : Number(source.roundingUnit);
+    const rounding = isCentData ? Math.round(rawRounding) : rmToCents(rawRounding);
+    const allowedRounding = [1, 10, 50, 100];
+    return {
+      ratePerKm: money('ratePerKm', 1, 10000),
+      minimumFare: money('minimumFare', GUARANTEED_DRIVER_MIN_CENTS, 1000000),
+      urbanSurcharge: money('urbanSurcharge', 0, 1000000),
+      hillSurcharge: money('hillSurcharge', 0, 1000000),
+      longHaulTriggerKm: number('longHaulTriggerKm', 0, 100000),
+      longHaulPercent: number('longHaulPercent', 0, 100),
+      longHaulCap: money('longHaulCap', 0, 10000000),
+      adminPercent: number('adminPercent', 0, 100),
+      adminMinimum: money('adminMinimum', 0, 1000000),
+      roundingUnit: allowedRounding.includes(rounding) ? rounding : DEFAULT_SETTINGS.roundingUnit,
+      offlineRoadFactor: number('offlineRoadFactor', 1.0, 2.0)
+    };
+  }
+
+  function loadSettings() {
+    try {
+      return sanitizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  function saveSettings(s) {
+    const clean = sanitizeSettings({ ...s, moneyUnit: 'cents' });
+    state.settings = clean;
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...clean, moneyUnit: 'cents' })); }
+    catch { showError('Settings could not be saved in this browser. Check storage availability.'); }
+    return clean;
+  }
+
+  function loadSavedRoutes() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ROUTES_STORAGE_KEY) || '{"pinned":[],"recent":[]}');
+      return {
+        pinned: Array.isArray(parsed.pinned)
+          ? parsed.pinned.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_PINNED_ROUTES)
+          : [],
+        recent: Array.isArray(parsed.recent)
+          ? parsed.recent.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_RECENT_ROUTES)
+          : []
+      };
+    } catch {
+      return { pinned: [], recent: [] };
+    }
+  }
+
+  function saveSavedRoutes(data) {
+    const clean = {
+      pinned: Array.isArray(data?.pinned)
+        ? data.pinned.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_PINNED_ROUTES)
+        : [],
+      recent: Array.isArray(data?.recent)
+        ? data.recent.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_RECENT_ROUTES)
+        : []
+    };
+    try {
+      localStorage.setItem(ROUTES_STORAGE_KEY, JSON.stringify(clean));
+      renderQuickBar();
+      return true;
+    } catch {
+      showError('Routes could not be saved in this browser. Storage may be full or disabled.');
+      return false;
+    }
+  }
+
+  function copyTextSafe(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch {}
+    document.body.removeChild(ta);
+  }
+
+  function syncInputStates() {
+    el.pickup.classList.toggle('unconfirmed', Boolean(el.pickup.value.trim()) && !state.pickup);
+    el.dropoff.classList.toggle('unconfirmed', Boolean(el.dropoff.value.trim()) && !state.dropoff);
+    Array.from(el.viaList.children).forEach((row, idx) => {
+      const inp = row.querySelector('.via-input');
+      const vObj = state.vias[idx];
+      if (inp && vObj) {
+        inp.classList.toggle('unconfirmed', Boolean(inp.value.trim()) && (vObj.lat == null || vObj.lng == null));
+      }
+    });
+  }
+
+  function renderQuickBar() {
+    const data = loadSavedRoutes();
+    const all = [
+      ...(data.pinned || []).map((r, i) => ({ ...r, pinned: true, pinIdx: i })),
+      ...(data.recent || []).map(r => ({ ...r, pinned: false }))
+    ];
+    if (!all.length) { el.quickBar.style.display = 'none'; return; }
+    el.quickBar.style.display = 'flex';
+    el.quickBar.innerHTML = '';
+    all.forEach(item => {
+      const wrap = document.createElement('div');
+      wrap.className = 'chip-wrap' + (item.pinned ? '' : ' recent');
+
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip-btn';
+      const defaultTitle = (item.pickup?.title || 'Pickup').split(',')[0] + ' → ' + (item.dropoff?.title || 'Drop-off').split(',')[0];
+      b.textContent = (item.pinned ? '📌 ' : '↺ ') + (item.label || defaultTitle);
+      b.onclick = () => {
+        state.pickup = item.pickup;
+        state.dropoff = item.dropoff;
+        el.pickup.value = item.pickup.title;
+        el.dropoff.value = item.dropoff.title;
+        clearAllVias();
+        if (Array.isArray(item.vias)) {
+          item.vias.forEach(v => addViaStop(v));
+        }
+        toggleClearBtns();
+        syncInputStates();
+        fetchRoutes();
+      };
+      wrap.appendChild(b);
+
+      if (item.pinned) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'chip-unpin';
+        del.title = 'Remove pinned route';
+        del.setAttribute('aria-label', 'Remove pinned route');
+        del.innerHTML = '&times;';
+        del.onclick = e => {
+          e.stopPropagation();
+          const cur = loadSavedRoutes();
+          cur.pinned.splice(item.pinIdx, 1);
+          saveSavedRoutes(cur);
+        };
+        wrap.appendChild(del);
+      }
+      el.quickBar.appendChild(wrap);
+    });
+  }
+
+  function updateHostBadge() {
+    if (!el.mapHostBadge) return;
+    const host = window.location.hostname || 'local';
+    const matched = host === EXPECTED_HOST || host.endsWith('.' + EXPECTED_HOST);
+    el.mapHostBadge.textContent = matched
+      ? `🔒 HERE v3.2 · ${EXPECTED_HOST}/*`
+      : `HERE v3.2 · ${host} (personal)`;
+  }
+
+  function warmUpUserGeoSilently() {
+    if (!navigator.geolocation || !navigator.permissions?.query) return;
+    navigator.permissions.query({ name: 'geolocation' }).then(status => {
+      if (status.state === 'granted') {
+        navigator.geolocation.getCurrentPosition(
+          pos => { state.userGeo = { lat: pos.coords.latitude, lng: pos.coords.longitude }; },
+          () => {},
+          { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+        );
+      }
+    }).catch(() => {});
+  }
+
+  let map, mapGroup, mapUi, activeInfoBubble, mapResizeBound = false;
+
+  function initHereMapIfNeeded() {
+    if (map || !HERE_API_KEY || typeof H === 'undefined') return Boolean(map);
+    try {
+      const platform = new H.service.Platform({ apikey: HERE_API_KEY });
+      const layers = platform.createDefaultLayers();
+      map = new H.Map($('map'), layers.vector.normal.map, {
+        center: { lat: 3.1390, lng: 101.6869 },
+        zoom: 11,
+        pixelRatio: window.devicePixelRatio || 1
+      });
+      new H.mapevents.Behavior(new H.mapevents.MapEvents(map));
+      mapUi = H.ui.UI.createDefault(map, layers);
+      mapGroup = new H.map.Group();
+      map.addObject(mapGroup);
+      map.addEventListener('tap', evt => {
+        if (evt.target && evt.target !== map) return;
+        const coord = map.screenToGeo(evt.currentPointer.viewportX, evt.currentPointer.viewportY);
+        reverseGeocode(coord.lat, coord.lng, state.activeField === 'dropoff' ? 'dropoff' : 'pickup');
+      });
+      if (!mapResizeBound) {
+        mapResizeBound = true;
+        window.addEventListener('resize', () => { if (map) map.getViewPort().resize(); });
+      }
+      return true;
+    } catch (e) {
+      console.warn('Map init warning:', e);
+      return false;
+    }
+  }
+
+  function updateApiKeyBanner() {
+    if (!el.apiKeyBanner) return;
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem(HERE_KEY_DISMISSED_KEY) === '1'; } catch {}
+    el.apiKeyBanner.style.display = (!HERE_API_KEY && !dismissed) ? 'flex' : 'none';
+  }
+
+  function openSettingsForKey() {
+    const settingsPanel = $('settings-panel');
+    if (settingsPanel) {
+      settingsPanel.open = true;
+      settingsPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    const keyInput = $('setting-here-api-key');
+    if (keyInput) keyInput.focus();
+  }
+
+  if ($('banner-set-key-btn')) {
+    $('banner-set-key-btn').onclick = () => openSettingsForKey();
+  }
+  if ($('banner-dismiss-key-btn')) {
+    $('banner-dismiss-key-btn').onclick = () => {
+      try { sessionStorage.setItem(HERE_KEY_DISMISSED_KEY, '1'); } catch {}
+      updateApiKeyBanner();
+    };
+  }
+
+  // Non-blocking startup: initialize map immediately if a key is already saved; otherwise show a non-blocking banner.
+  initHereMapIfNeeded();
+  updateApiKeyBanner();
+
+  function clearMapLayers() {
+    if (activeInfoBubble && mapUi) {
+      try { mapUi.removeBubble(activeInfoBubble); } catch {}
+      activeInfoBubble = null;
+    }
+    if (mapGroup) {
+      mapGroup.removeAll();
+    }
+  }
+
+  function showMarkerBubble(coord, htmlContent) {
+    if (!mapUi) return;
+    if (activeInfoBubble) {
+      try { mapUi.removeBubble(activeInfoBubble); } catch {}
+      activeInfoBubble = null;
+    }
+    activeInfoBubble = new H.ui.InfoBubble(coord, { content: htmlContent });
+    mapUi.addBubble(activeInfoBubble);
+  }
+
+  function showError(msg) {
+    el.error.textContent = msg || '';
+    el.error.style.display = msg ? 'block' : 'none';
+  }
+
+  function toggleClearBtns() {
+    el.clearPickup.style.display = el.pickup.value ? 'inline-flex' : 'none';
+    el.clearDropoff.style.display = el.dropoff.value ? 'inline-flex' : 'none';
+  }
+
+  let revGeoSeq = 0;
+  async function reverseGeocode(lat, lng, target) {
+    if (!HERE_API_KEY) {
+      showError('Set a HERE API key in Settings to reverse-geocode map pins.');
+      return;
+    }
+    const mySeq = ++revGeoSeq;
+    try {
+      const url = `https://revgeocode.search.hereapi.com/v1/revgeocode?at=${lat},${lng}&lang=en-US&apiKey=${HERE_API_KEY}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (mySeq !== revGeoSeq) return;
+      const item = data.items && data.items[0];
+      const title = item ? (item.title || item.address?.label || 'Pinned location') : 'Pinned location';
+      const point = { title, lat, lng };
+      if (target === 'pickup') {
+        state.pickup = point;
+        el.pickup.value = title;
+        setActiveField('dropoff');
+      } else {
+        state.dropoff = point;
+        el.dropoff.value = title;
+      }
+      el.status.textContent = '';
+      toggleClearBtns();
+      syncInputStates();
+      if (state.pickup && state.dropoff) fetchRoutes();
+    } catch {
+      el.status.textContent = '';
+      showError('Unable to resolve street address for this pin.');
+    }
+  }
+
+  function getHistoryPlaces(queryLower) {
+    const saved = loadSavedRoutes();
+    const seen = new Set();
+    const results = [];
+
+    const pushPlace = (place, sourceType) => {
+      if (!place || !place.title || place.lat == null || place.lng == null) return;
+      const key = place.title.toLowerCase();
+      if (seen.has(key)) return;
+      if (queryLower && !key.includes(queryLower)) return;
+      seen.add(key);
+      results.push({
+        title: place.title,
+        address: place.address || 'Saved / Recent Location',
+        lat: place.lat,
+        lng: place.lng,
+        cat: sourceType === 'pinned' ? 'Pinned Location' : 'Recent Search',
+        sourceType
+      });
+    };
+
+    (saved.pinned || []).forEach(r => {
+      pushPlace(r.pickup, 'pinned');
+      pushPlace(r.dropoff, 'pinned');
+    });
+    (saved.recent || []).forEach(r => {
+      pushPlace(r.pickup, 'recent');
+      pushPlace(r.dropoff, 'recent');
+    });
+
+    return results.slice(0, queryLower ? 3 : 6);
+  }
+
+  function getReferenceCoord(fieldRole) {
+    if (fieldRole === 'dropoff' && state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
+    if (fieldRole === 'via') {
+      const confirmedVias = state.vias.filter(v => v.lat != null && v.lng != null);
+      if (confirmedVias.length) {
+        const lastVia = confirmedVias[confirmedVias.length - 1];
+        return { lat: lastVia.lat, lng: lastVia.lng };
+      }
+      if (state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
+    }
+    if (state.userGeo) return state.userGeo;
+    if (state.pickup) return { lat: state.pickup.lat, lng: state.pickup.lng };
+    return { lat: 3.139, lng: 101.6869 };
+  }
+
+  async function searchPlaces(query, fieldRole = 'pickup', signal = null) {
+    const q = query.trim();
+    const qLower = q.toLowerCase();
+    const refCoord = getReferenceCoord(fieldRole);
+
+    const historyItems = getHistoryPlaces(qLower);
+
+    if (!qLower) {
+      const topHubs = MY_QUICK_PLACES.slice(0, 5).map(p => ({ ...p, sourceType: 'curated' }));
+      const combinedZero = [...historyItems];
+      topHubs.forEach(h => {
+        if (!combinedZero.some(x => x.title.toLowerCase() === h.title.toLowerCase())) combinedZero.push(h);
+      });
+      return combinedZero.slice(0, 7).map(item => ({
+        ...item,
+        distanceKm: haversineKm(refCoord.lat, refCoord.lng, item.lat, item.lng)
+      }));
+    }
+
+    const curatedMatches = MY_QUICK_PLACES.filter(p => {
+      const inTitle = p.title.toLowerCase().includes(qLower);
+      const inAddr = (p.address || '').toLowerCase().includes(qLower);
+      const inAlias = Array.isArray(p.aliases) && p.aliases.some(a => a.includes(qLower) || qLower.includes(a));
+      return inTitle || inAddr || inAlias;
+    }).map(p => ({ ...p, sourceType: 'curated' }));
+
+    let remoteItems = [];
+    if (qLower.length >= 2 && HERE_API_KEY && navigator.onLine) {
+      const bias = `${refCoord.lat},${refCoord.lng}`;
+      try {
+        const autoUrl = `https://autosuggest.search.hereapi.com/v1/autosuggest?q=${encodeURIComponent(q)}&at=${bias}&in=countryCode:MYS&limit=8&apiKey=${HERE_API_KEY}`;
+        const res = await fetch(autoUrl, { signal });
+        const data = await res.json();
+        remoteItems = (data.items || [])
+          .filter(i => i.position)
+          .map(i => {
+            const fullLabel = i.address?.label || '';
+            const shortAddr = fullLabel.startsWith(i.title)
+              ? fullLabel.slice(i.title.length).replace(/^,\s*/, '')
+              : fullLabel;
+            return {
+              title: i.title,
+              address: shortAddr || 'Malaysia',
+              lat: i.position.lat,
+              lng: i.position.lng,
+              cat: i.categories?.[0]?.name || 'Place',
+              sourceType: 'remote',
+              apiDistanceKm: typeof i.distance === 'number' ? i.distance / 1000 : null
+            };
+          });
+
+        if (remoteItems.length < 2 && qLower.length >= 3) {
+          const discUrl = `https://discover.search.hereapi.com/v1/discover?q=${encodeURIComponent(q)}&at=${bias}&in=countryCode:MYS&limit=5&apiKey=${HERE_API_KEY}`;
+          const dRes = await fetch(discUrl, { signal });
+          const dData = await dRes.json();
+          (dData.items || []).filter(i => i.position).forEach(i => {
+            const fullLabel = i.address?.label || '';
+            const shortAddr = fullLabel.startsWith(i.title)
+              ? fullLabel.slice(i.title.length).replace(/^,\s*/, '')
+              : fullLabel;
+            remoteItems.push({
+              title: i.title,
+              address: shortAddr || 'Malaysia',
+              lat: i.position.lat,
+              lng: i.position.lng,
+              cat: i.categories?.[0]?.name || 'Place',
+              sourceType: 'remote',
+              apiDistanceKm: typeof i.distance === 'number' ? i.distance / 1000 : null
+            });
+          });
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+      }
+    }
+
+    const merged = [];
+    const seenCoords = [];
+    const addUnique = item => {
+      const titleKey = item.title.toLowerCase().trim();
+      const duplicateTitle = merged.some(m => m.title.toLowerCase().trim() === titleKey);
+      const duplicateCoord = seenCoords.some(c =>
+        haversineKm(c.lat, c.lng, item.lat, item.lng) < 0.04 &&
+        c.prefix === titleKey.slice(0, 8)
+      );
+      if (!duplicateTitle && !duplicateCoord) {
+        const dist = item.apiDistanceKm ?? haversineKm(refCoord.lat, refCoord.lng, item.lat, item.lng);
+        merged.push({ ...item, distanceKm: dist });
+        seenCoords.push({ lat: item.lat, lng: item.lng, prefix: titleKey.slice(0, 8) });
+      }
+    };
+
+    historyItems.forEach(addUnique);
+    curatedMatches.forEach(addUnique);
+    remoteItems.forEach(addUnique);
+
+    return merged.slice(0, 9);
+  }
+
+  function bindAutocomplete(inputEl, sugEl, onSelect, onClear, onFocus, fieldRole = 'pickup') {
+    let timer;
+    let currentItems = [];
+    let activeIdx = -1;
+    let requestSeq = 0;
+    let searchAbortCtrl = null;
+
+    function setDropdownVisibility(visible) {
+      sugEl.style.display = visible ? 'block' : 'none';
+      inputEl.setAttribute('aria-expanded', String(visible));
+      if (!visible) {
+        inputEl.removeAttribute('aria-activedescendant');
+      }
+    }
+
+    function highlightItem(idx) {
+      const nodes = sugEl.querySelectorAll('.suggestion-item');
+      nodes.forEach((n, i) => {
+        const active = i === idx;
+        n.classList.toggle('active-item', active);
+        n.setAttribute('aria-selected', String(active));
+        if (active) {
+          inputEl.setAttribute('aria-activedescendant', n.id);
+          n.scrollIntoView({ block: 'nearest' });
+        }
+      });
+    }
+
+    function chooseItem(item) {
+      inputEl.value = item.title;
+      setDropdownVisibility(false);
+      activeIdx = -1;
+      onSelect(item);
+      syncInputStates();
+    }
+
+    function renderSuggestionList(items, query) {
+      currentItems = items;
+      activeIdx = -1;
+      sugEl.innerHTML = '';
+
+      if (!items.length) {
+        sugEl.innerHTML = '<div class="suggestion-empty">No matching places found. Try a street, mall, or landmark name.</div>';
+        setDropdownVisibility(true);
+        return;
+      }
+
+      const listPrefix = sugEl.id || `${fieldRole}-sug`;
+      items.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'suggestion-item';
+        row.id = `${listPrefix}-opt-${idx}`;
+        row.setAttribute('role', 'option');
+        row.setAttribute('aria-selected', 'false');
+
+        const { icon, cls } = getCategoryIcon(item.cat, item.sourceType);
+        const distText = formatProximityBadge(item.distanceKm);
+        const highlightedTitle = highlightMatch(item.title, query);
+        const subAddress = escHtml(item.address || item.cat || 'Malaysia');
+        const showCatPill = item.cat && item.cat !== 'Place' && item.sourceType !== 'remote';
+
+        row.innerHTML = `
+          <div class="sug-left-col">
+            <div class="sug-icon ${cls}">${icon}</div>
+            ${distText ? `<span class="sug-dist">${escHtml(distText)}</span>` : ''}
+          </div>
+          <div class="sug-main-col">
+            <div class="suggestion-title">${highlightedTitle}</div>
+            <div class="suggestion-sub">${subAddress}</div>
+            ${showCatPill ? `<span class="sug-cat-pill">${escHtml(item.cat)}</span>` : ''}
+          </div>
+        `;
+
+        if (Array.isArray(item.entrances) && item.entrances.length) {
+          const mainCol = row.querySelector('.sug-main-col');
+          const entWrap = document.createElement('div');
+          entWrap.className = 'sug-entrances';
+
+          item.entrances.forEach(ent => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'sug-entrance-chip';
+            chip.innerHTML = `<span>🚪 ${escHtml(ent.label)}</span>${ent.preferred ? '<span class="sug-entrance-badge">Preferred</span>' : ''}`;
+            chip.onclick = e => {
+              e.stopPropagation();
+              chooseItem({
+                title: ent.title || `${ent.label} (${item.title})`,
+                lat: ent.lat,
+                lng: ent.lng,
+                cat: item.cat
+              });
+            };
+            entWrap.appendChild(chip);
+          });
+          mainCol.appendChild(entWrap);
+        }
+
+        row.onclick = () => chooseItem(item);
+        sugEl.appendChild(row);
+      });
+
+      setDropdownVisibility(true);
+    }
+
+    async function triggerSearch(showLoader = false) {
+      clearTimeout(timer);
+      if (searchAbortCtrl) searchAbortCtrl.abort();
+      const ctrl = new AbortController();
+      searchAbortCtrl = ctrl;
+
+      const seq = ++requestSeq;
+      const query = inputEl.value;
+
+      if (showLoader && query.trim().length >= 2) {
+        sugEl.innerHTML = '<div class="sug-loading">🔍 Searching places…</div>';
+        setDropdownVisibility(true);
+      }
+
+      try {
+        const items = await searchPlaces(query, fieldRole, ctrl.signal);
+        if (seq !== requestSeq || inputEl.value !== query) return;
+        renderSuggestionList(items, query);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+
+    inputEl.addEventListener('focus', () => {
+      if (onFocus) onFocus();
+      triggerSearch(false);
+    });
+
+    inputEl.addEventListener('keydown', async e => {
+      const nodes = sugEl.querySelectorAll('.suggestion-item');
+      if (e.key === 'ArrowDown' && nodes.length) {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % nodes.length;
+        highlightItem(activeIdx);
+      } else if (e.key === 'ArrowUp' && nodes.length) {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + nodes.length) % nodes.length;
+        highlightItem(activeIdx);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeIdx >= 0 && currentItems[activeIdx]) {
+          chooseItem(currentItems[activeIdx]);
+        } else if (currentItems[0]) {
+          chooseItem(currentItems[0]);
+        } else if (inputEl.value.trim().length >= 2) {
+          const query = inputEl.value;
+          const seq = ++requestSeq;
+          const quick = await searchPlaces(query, fieldRole);
+          if (seq === requestSeq && inputEl.value === query && quick[0]) chooseItem(quick[0]);
+        }
+      } else if (e.key === 'Escape') {
+        setDropdownVisibility(false);
+        activeIdx = -1;
+      }
+    });
+
+    inputEl.addEventListener('input', () => {
+      if (onClear) onClear();
+      syncInputStates();
+      clearTimeout(timer);
+      const query = inputEl.value;
+      if (!query.trim()) {
+        triggerSearch(false);
+        return;
+      }
+      timer = setTimeout(() => triggerSearch(true), 180);
+    });
+
+    document.addEventListener('click', e => {
+      if (!sugEl.contains(e.target) && e.target !== inputEl) {
+        setDropdownVisibility(false);
+      }
+    });
+  }
+
+  bindAutocomplete(
+    el.pickup,
+    el.pickupSug,
+    item => {
+      state.pickup = item;
+      setActiveField('dropoff');
+      toggleClearBtns();
+      if (state.pickup && state.dropoff) fetchRoutes();
+    },
+    () => { state.pickup = null; toggleClearBtns(); },
+    () => { setActiveField('pickup'); },
+    'pickup'
+  );
+  bindAutocomplete(
+    el.dropoff,
+    el.dropoffSug,
+    item => {
+      state.dropoff = item;
+      toggleClearBtns();
+      if (state.pickup && state.dropoff) fetchRoutes();
+    },
+    () => { state.dropoff = null; toggleClearBtns(); },
+    () => { setActiveField('dropoff'); },
+    'dropoff'
+  );
+
+  el.clearPickup.onclick = () => {
+    el.pickup.value = '';
+    state.pickup = null;
+    setActiveField('pickup');
+    toggleClearBtns();
+    syncInputStates();
+    clearMapLayers();
+    el.resultCard.style.display = 'none';
+    el.routeBox.style.display = 'none';
+    el.pickup.focus();
+  };
+  el.clearDropoff.onclick = () => {
+    el.dropoff.value = '';
+    state.dropoff = null;
+    setActiveField('dropoff');
+    toggleClearBtns();
+    syncInputStates();
+    clearMapLayers();
+    el.resultCard.style.display = 'none';
+    el.routeBox.style.display = 'none';
+    el.dropoff.focus();
+  };
+
+  $('swap-locations-btn').onclick = () => {
+    const tmpP = state.pickup; state.pickup = state.dropoff; state.dropoff = tmpP;
+    const tmpV = el.pickup.value; el.pickup.value = el.dropoff.value; el.dropoff.value = tmpV;
+    if (state.vias.length > 1) {
+      state.vias.reverse();
+      Array.from(el.viaList.children).reverse().forEach(r => el.viaList.appendChild(r));
+      updateViaBadges();
+    }
+    toggleClearBtns();
+    syncInputStates();
+    if (state.pickup && state.dropoff) fetchRoutes();
+  };
+
+  $('current-loc-btn').onclick = () => {
+    if (!navigator.geolocation) return showError('Geolocation is not supported on this device.');
+    el.status.textContent = 'Getting current GPS address…';
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        state.userGeo = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        reverseGeocode(pos.coords.latitude, pos.coords.longitude, 'pickup');
+      },
+      () => {
+        el.status.textContent = '';
+        showError('Could not retrieve current GPS location.');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+    );
+  };
+
+  function updateViaBadges() {
+    Array.from(el.viaList.children).forEach((row, i) => {
+      const badge = row.querySelector('.via-badge');
+      if (badge) badge.textContent = 'Stop ' + (i + 1);
+    });
+    el.addViaBtn.disabled = state.vias.length >= MAX_VIA_STOPS;
+  }
+
+  function clearAllVias() {
+    el.viaList.innerHTML = '';
+    state.vias = [];
+    updateViaBadges();
+  }
+
+  function addViaStop(prefill) {
+    if (state.vias.length >= MAX_VIA_STOPS) return;
+    const id = ++state.viaSeq;
+    const viaObj = {
+      id,
+      title: prefill?.title || '',
+      lat: prefill?.lat ?? null,
+      lng: prefill?.lng ?? null
+    };
+    state.vias.push(viaObj);
+
+    const sugListId = `via-suggestions-${id}`;
+    const row = document.createElement('div');
+    row.className = 'via-row';
+    row.innerHTML = `
+      <span class="via-badge">Stop ${state.vias.length}</span>
+      <div class="via-input-wrap">
+        <input class="via-input" type="text" placeholder="Intermediate stop..." autocomplete="off" enterkeyhint="search" aria-label="Intermediate stop" aria-expanded="false" aria-controls="${sugListId}">
+        <button type="button" class="via-clear-btn" title="Clear stop">&times;</button>
+        <div id="${sugListId}" class="suggestions" role="listbox"></div>
+      </div>
+      <button type="button" class="remove-via-btn" title="Remove stop">&times;</button>
+    `;
+
+    const inputEl = row.querySelector('.via-input');
+    const clearBtn = row.querySelector('.via-clear-btn');
+    const sugEl = row.querySelector('.suggestions');
+
+    if (viaObj.title) {
+      inputEl.value = viaObj.title;
+      clearBtn.style.display = 'inline-flex';
+    }
+
+    bindAutocomplete(
+      inputEl,
+      sugEl,
+      item => {
+        viaObj.title = item.title;
+        viaObj.lat = item.lat;
+        viaObj.lng = item.lng;
+        clearBtn.style.display = 'inline-flex';
+        inputEl.classList.remove('unconfirmed');
+        if (state.pickup && state.dropoff) fetchRoutes();
+      },
+      () => {
+        viaObj.title = '';
+        viaObj.lat = null;
+        viaObj.lng = null;
+        clearBtn.style.display = inputEl.value ? 'inline-flex' : 'none';
+        inputEl.classList.toggle('unconfirmed', Boolean(inputEl.value.trim()));
+      },
+      null,
+      'via'
+    );
+
+    clearBtn.onclick = () => {
+      inputEl.value = '';
+      viaObj.title = '';
+      viaObj.lat = null;
+      viaObj.lng = null;
+      clearBtn.style.display = 'none';
+      inputEl.classList.remove('unconfirmed');
+      if (state.pickup && state.dropoff) fetchRoutes();
+    };
+
+    row.querySelector('.remove-via-btn').onclick = () => {
+      row.remove();
+      const idx = state.vias.findIndex(v => v.id === id);
+      if (idx !== -1) state.vias.splice(idx, 1);
+      updateViaBadges();
+      if (state.pickup && state.dropoff) fetchRoutes();
+    };
+
+    el.viaList.appendChild(row);
+    updateViaBadges();
+    if (!prefill) inputEl.focus();
+  }
+
+  el.addViaBtn.onclick = () => addViaStop(null);
+
+  // =========================================================================
+  // Specific Malaysian Toll Plaza Resolver (Replaces Generic System Strings)
+  // =========================================================================
+  function isGenericTollLabel(label) {
+    const clean = String(label || '').trim().toLowerCase();
+    return !clean ||
+      clean.includes('malaysian highway toll rate system') ||
+      clean.includes('highway toll') ||
+      clean === 'toll' ||
+      clean === 'toll plaza';
+  }
+
+  function resolveSpecificTollPlaza(rawPlazaName, rawSystemName, lat, lng, fallbackIndex = 1) {
+    let matchedPlaza = null;
+    if (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      // Registry coords are approximate for some plazas, so accept a farther
+      // match only when it is clearly the nearest (no rival plaza nearby):
+      // <=1.25 km always; up to 7 km if >=1.5 km closer than the runner-up.
+      let bestDistKm = Infinity, secondDistKm = Infinity;
+      for (const candidate of MY_TOLL_PLAZAS) {
+        const d = haversineKm(Number(lat), Number(lng), candidate.lat, candidate.lng);
+        if (d == null) continue;
+        if (d < bestDistKm) { secondDistKm = bestDistKm; bestDistKm = d; matchedPlaza = candidate; }
+        else if (d < secondDistKm) secondDistKm = d;
+      }
+      if (!(bestDistKm <= 1.25 || (bestDistKm <= 7 && secondDistKm - bestDistKm >= 1.5))) matchedPlaza = null;
+    }
+
+    const cleanRawName = String(rawPlazaName || '').trim();
+    const cleanRawSystem = String(rawSystemName || '').trim();
+
+    let resolvedName;
+    if (matchedPlaza) {
+      resolvedName = matchedPlaza.name;
+    } else if (!isGenericTollLabel(cleanRawName)) {
+      resolvedName = cleanRawName;
+    } else if (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      resolvedName = `Unverified toll plaza #${fallbackIndex} (${Number(lat).toFixed(3)}, ${Number(lng).toFixed(3)})`;
+    } else {
+      resolvedName = `Unverified toll plaza #${fallbackIndex} (HERE gave no location)`;
+    }
+
+    let resolvedHighway;
+    if (matchedPlaza) {
+      resolvedHighway = matchedPlaza.highway;
+    } else if (!isGenericTollLabel(cleanRawSystem)) {
+      resolvedHighway = cleanRawSystem;
+    } else {
+      resolvedHighway = 'Expressway Toll';
+    }
+
+    return { name: resolvedName, highway: resolvedHighway, verified: Boolean(matchedPlaza) || !isGenericTollLabel(cleanRawName) };
+  }
+
+  // =========================================================================
+  // HERE Routing API v8 Native Toll Engine (Hardened Deduplication + Location Pairing)
+  // =========================================================================
+  function pickPreferredTollFare(group, paymentPref) {
+    if (!Array.isArray(group) || !group.length) return null;
+    return (
+      group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes(paymentPref)) ||
+      (paymentPref === 'cash'
+        ? group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes('card'))
+        : group.find(f => Array.isArray(f.price?.paymentMethods) && f.price.paymentMethods.includes('transponder'))) ||
+      group[0]
+    );
+  }
+
+  function tollFareMethodKey(f) {
+    const methods = Array.isArray(f?.price?.paymentMethods) ? [...f.price.paymentMethods].sort() : [];
+    return methods.join('+');
+  }
+
+  // Which plaza (index into locations) does fares[fIdx] belong to?
+  // Returns -1 when the shape is ambiguous: never guess a pairing.
+  // Handles: 1 fare per plaza; payment tiers blocked per plaza
+  // [A-TnG, A-Cash, B-TnG, B-Cash]; tiers interleaved by method
+  // [A-TnG, B-TnG, A-Cash, B-Cash].
+  function tollPlazaIndexForFare(fares, locations, fIdx) {
+    const plazaCount = locations.length;
+    if (!plazaCount) return -1;
+    if (plazaCount === 1) return 0;
+    if (fares.length === plazaCount) return fIdx;
+    if (fares.length < plazaCount || fares.length % plazaCount !== 0) return -1;
+    const tiers = fares.length / plazaCount;
+    const keys = fares.map(tollFareMethodKey);
+    // Tier grouping is only credible if payment methods actually vary.
+    if (new Set(keys).size < 2) return -1;
+    const blocked = keys.every((k, i) => k === keys[i % tiers]) &&
+      new Set(keys.slice(0, tiers)).size === tiers;
+    if (blocked) return Math.floor(fIdx / tiers);
+    const interleaved = keys.every((k, i) => k === keys[Math.floor(i / plazaCount) * plazaCount]) &&
+      new Set(keys.filter((_, i) => i % plazaCount === 0)).size === tiers;
+    if (interleaved) return fIdx % plazaCount;
+    return -1;
+  }
+
+  function matchTollLocation(picked, locations, plazaIdx) {
+    if (!Array.isArray(locations) || !locations.length) return null;
+    // 1. Direct name match when HERE includes plaza name in both fare and location
+    const fareName = String(picked?.name || '').trim().toLowerCase();
+    if (fareName && !isGenericTollLabel(fareName)) {
+      const byName = locations.find(l => String(l?.name || '').trim().toLowerCase() === fareName);
+      if (byName) return byName;
+    }
+    // 2. Plaza index derived from fare/location shape (see tollPlazaIndexForFare)
+    if (plazaIdx >= 0 && plazaIdx < locations.length) return locations[plazaIdx];
+    // 3. Single-location toll object applies to its sole collection point
+    if (locations.length === 1) return locations[0];
+    return null;
+  }
+
+  function extractHereRouteTolls(rawRoute, paymentPref = 'transponder') {
+    const seenFareIds = new Set();
+    const plazas = [];
+    let totalCents = 0;
+    let nonMyrSkipped = false;
+
+    const notices = Array.isArray(rawRoute?.notices) ? rawRoute.notices : [];
+    const violatedAvoidToll = notices.some(n => n.code === 'violatedAvoidTollRoad');
+    const currencyUnsupported = notices.some(n => n.code === 'currencyUnsupported');
+
+    (rawRoute?.sections || []).forEach(sec => {
+      (sec.tolls || []).forEach(tollObj => {
+        const systemName = tollObj.tollSystem || 'Expressway Toll';
+        const fares = Array.isArray(tollObj.fares) ? tollObj.fares : [];
+        const locations = Array.isArray(tollObj.tollCollectionLocations) ? tollObj.tollCollectionLocations : [];
+
+        // Group payment-tier alternatives for the same toll event without collapsing distinct plazas.
+        const groupedEvents = new Map();
+        const usedLocKeys = new Set();
+        fares.forEach((f, fIdx) => {
+          if (f?.id && seenFareIds.has(f.id)) return;
+
+          let matchedLoc = matchTollLocation(f, locations, tollPlazaIndexForFare(fares, locations, fIdx));
+          // Ambiguous fare/location shape: HERE lists both in route order, so
+          // claim the next unclaimed collection point instead of dropping the
+          // location (which forced the old "Toll Plaza #N" label).
+          if (!matchedLoc && locations.length > 1) {
+            matchedLoc = locations.find(l => !usedLocKeys.has(`${l?.location?.lat},${l?.location?.lng}`)) || null;
+          }
+          if (matchedLoc?.location) usedLocKeys.add(`${matchedLoc.location.lat},${matchedLoc.location.lng}`);
+          const locCoordKey = matchedLoc?.location
+            ? `${Number(matchedLoc.location.lat).toFixed(4)},${Number(matchedLoc.location.lng).toFixed(4)}`
+            : '';
+          const locNameKey = String(matchedLoc?.name || '').trim().toLowerCase();
+          const fareNameKey = String(f?.name || '').trim().toLowerCase();
+
+          // Key includes coordinate/location identity when available so two generic-named plazas never collide;
+          // when neither coordinate nor distinct name exists, group by payment-method alternatives on the same tollObj.
+          const identityPart = locCoordKey || (!isGenericTollLabel(fareNameKey) ? fareNameKey : (!isGenericTollLabel(locNameKey) ? locNameKey : 'generic'));
+          const groupKey = `${identityPart}::${f?.reason || ''}::${f?.price?.value ?? ''}`;
+          // Also merge payment variants (e.g. TnG 2.10 vs Cash 2.30) for the exact same plaza identity + reason
+          const variantKey = `${identityPart}::${f?.reason || ''}`;
+          const keyToUse = (identityPart !== 'generic' || locations.length <= 1) ? variantKey : `${groupKey}::${fIdx}`;
+
+          if (!groupedEvents.has(keyToUse)) {
+            groupedEvents.set(keyToUse, { fares: [], loc: matchedLoc });
+          }
+          groupedEvents.get(keyToUse).fares.push(f);
+        });
+
+        groupedEvents.forEach(entry => {
+          const picked = pickPreferredTollFare(entry.fares, paymentPref);
+          if (!picked) return;
+
+          // Mark every sibling payment-tier ID in this toll event as seen across multi-leg sections
+          entry.fares.forEach(g => { if (g?.id) seenFareIds.add(g.id); });
+
+          const rawVal = Number(picked.price?.value);
+          const currency = picked.price?.currency || 'MYR';
+          if (Number.isFinite(rawVal) && currency !== 'MYR') {
+            nonMyrSkipped = true;
+          }
+          const cents = Number.isFinite(rawVal) && currency === 'MYR' ? Math.round(rawVal * 100) : 0;
+          totalCents += cents;
+
+          const loc = entry.loc;
+          const lat = Number.isFinite(Number(loc?.location?.lat)) ? Number(loc.location.lat) : null;
+          const lng = Number.isFinite(Number(loc?.location?.lng)) ? Number(loc.location.lng) : null;
+
+          const rawNameCandidate = !isGenericTollLabel(picked.name) ? picked.name : (loc?.name || picked.name || '');
+          const resolved = resolveSpecificTollPlaza(rawNameCandidate, systemName, lat, lng, plazas.length + 1);
+
+          const methods = Array.isArray(picked.price?.paymentMethods) ? picked.price.paymentMethods : [];
+          const methodLabel = methods.includes('transponder')
+            ? 'TnG / RFID'
+            : (methods.includes('card') ? 'Card' : (methods.includes('cash') ? 'Cash' : 'Standard'));
+
+          plazas.push({
+            system: resolved.highway,
+            name: resolved.name,
+            cents,
+            currency,
+            methodLabel,
+            verified: resolved.verified,
+            lat,
+            lng
+          });
+        });
+      });
+    });
+
+    return {
+      totalCents,
+      plazas,
+      hasTolls: plazas.length > 0 || totalCents > 0,
+      violatedAvoidToll,
+      currencyUnsupported: currencyUnsupported || nonMyrSkipped
+    };
+  }
+
+  function getActiveTollCentsForRoute(rt) {
+    if (state.manualTollCents != null && Number.isFinite(state.manualTollCents)) {
+      return Math.max(0, Math.round(state.manualTollCents));
+    }
+    return rt?.tollInfo?.totalCents || 0;
+  }
+
+  // Supports word-boundary keyword matching, coordinate-zone matching, and 100% pass-through highway tolls
+  function calcFare(distanceKm, pickup, dropoff, vias = [], tollCents = 0) {
+    const s = sanitizeSettings({ ...state.settings, moneyUnit: 'cents' });
+    const rawDistanceKm = Number(distanceKm);
+    const safeDistanceKm = Number.isFinite(rawDistanceKm) ? Math.max(0, Math.round((rawDistanceKm + Number.EPSILON) * 10) / 10) : 0;
+    const distanceFare = Math.max(s.minimumFare, Math.round(safeDistanceKm * s.ratePerKm));
+
+    const normalizeStop = item => typeof item === 'string' ? { title: item, lat: null, lng: null } : (item || { title: '', lat: null, lng: null });
+    const allPoints = [normalizeStop(pickup), ...vias.map(normalizeStop), normalizeStop(dropoff)];
+    const combinedNames = allPoints.map(p => p.title || '').join(' ');
+
+    const isHill = /\b(genting|cameron|fraser|awana|gohtong)\b/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, HILL_SURCHARGE_ZONES));
+    const hillSurcharge = isHill ? s.hillSurcharge : 0;
+
+    const isUrban = /\b(klcc|kl sentral|nu sentral|mid valley|midvalley|the gardens|klia|klia2)\b/i.test(combinedNames) || allPoints.some(p => isPointInZones(p, URBAN_SURCHARGE_ZONES));
+    const urbanSurcharge = isUrban ? s.urbanSurcharge : 0;
+
+    const longHaul = s.longHaulTriggerKm > 0 && safeDistanceKm >= s.longHaulTriggerKm
+      ? Math.min(s.longHaulCap, Math.round(distanceFare * (s.longHaulPercent / 100))) : 0;
+    const transportFare = Math.round(distanceFare + hillSurcharge + urbanSurcharge + longHaul);
+    const safeTollCents = Math.max(0, Math.round(Number(tollCents) || 0));
+    // Rounding applies LAST, to the full customer amount: transport fare
+    // (distance + surcharges) + tolls + any other charges.
+    const exactTotal = transportFare + safeTollCents;
+    const roundedGrand = roundByCents(exactTotal, s.roundingUnit);
+    const customerTotal = Number.isFinite(roundedGrand) ? Math.max(GUARANTEED_DRIVER_MIN_CENTS, roundedGrand) : GUARANTEED_DRIVER_MIN_CENTS;
+    const roundingAdjustment = customerTotal - exactTotal; // +/-, absorbed in driver collection
+    const baseCustomerFare = customerTotal; // legacy alias: now the rounded all-in total
+
+    const requestedDeduction = transportFare >= ADMIN_COMMISSION_THRESHOLD_CENTS
+      ? Math.max(s.adminMinimum, Math.round(transportFare * (s.adminPercent / 100))) : 0;
+    const maxDeductionByExactFare = Math.max(0, transportFare - GUARANTEED_DRIVER_MIN_CENTS);
+    const maxDeductionByCollection = Math.max(0, customerTotal - GUARANTEED_DRIVER_MIN_CENTS);
+    const deduction = Math.min(requestedDeduction, maxDeductionByExactFare, maxDeductionByCollection);
+    // Commission stays on the exact transport fare only; tolls are excluded.
+    // Driver collects the rounded all-in total minus commission, so the
+    // rounding adjustment (+/-) lands in driver collection, not admin's cut.
+    const driverGross = Math.max(GUARANTEED_DRIVER_MIN_CENTS, customerTotal - deduction);
+
+    return {
+      distanceFare,
+      hillSurcharge,
+      urbanSurcharge,
+      longHaul,
+      transportFare,
+      baseCustomerFare,
+      exactTotal,
+      roundingAdjustment,
+      tollCents: safeTollCents,
+      customerTotal,
+      deduction,
+      driverGross
+    };
+  }
+
+  function processHereRoutes(rawRoutes, activeVias, options = {}) {
+    const isTollFreeCandidate = Boolean(options.isTollFreeCandidate);
+    return rawRoutes.map(r => {
+      const secs = r.sections || [];
+      const distanceM = secs.reduce((sum, s) => sum + (s.summary?.length || 0), 0);
+      const durationS = secs.reduce((sum, s) => sum + (s.summary?.duration || 0), 0);
+      const distanceKm = Math.round((distanceM / 1000 + Number.EPSILON) * 10) / 10;
+      const points = [];
+      secs.forEach(s => {
+        if (s.polyline && typeof H !== 'undefined') {
+          const line = H.geo.LineString.fromFlexiblePolyline(s.polyline);
+          line.eachLatLngAlt((lat, lng) => points.push({ lat, lng }));
+        }
+      });
+      const tollInfo = extractHereRouteTolls(r, state.tollPaymentPref);
+      const effectiveTollCents = state.manualTollCents != null ? state.manualTollCents : tollInfo.totalCents;
+      const fare = calcFare(distanceKm, state.pickup, state.dropoff, activeVias, effectiveTollCents);
+      return {
+        rawRoute: r,
+        distanceKm,
+        durationMin: Math.round(durationS / 60),
+        points,
+        tollInfo,
+        isTollFreeRoute: isTollFreeCandidate && !tollInfo.violatedAvoidToll && tollInfo.totalCents === 0,
+        fare
+      };
+    });
+  }
+
+  function estimateOfflineDistanceKm(points, roadFactor = state.settings.offlineRoadFactor) {
+    const factor = Number.isFinite(Number(roadFactor))
+      ? Math.min(2.0, Math.max(1.0, Number(roadFactor)))
+      : DEFAULT_SETTINGS.offlineRoadFactor;
+    let straightKm = 0;
+    for (let i = 1; i < points.length; i++) {
+      straightKm += haversineKm(points[i - 1].lat, points[i - 1].lng, points[i].lat, points[i].lng) || 0;
+    }
+    return Math.round((straightKm * factor + Number.EPSILON) * 10) / 10;
+  }
+  function buildOfflineEstimateRoute(activeVias) {
+    const points = [state.pickup, ...activeVias, state.dropoff]
+      .map(p => ({ lat: Number(p.lat), lng: Number(p.lng) }));
+    const distanceKm = estimateOfflineDistanceKm(points);
+    const tollInfo = { totalCents: 0, plazas: [], hasTolls: false, violatedAvoidToll: false, currencyUnsupported: false };
+    return {
+      rawRoute: null,
+      distanceKm,
+      durationMin: Math.max(1, Math.round(distanceKm / 40 * 60)),
+      points,
+      tollInfo,
+      isTollFreeRoute: false,
+      isOfflineEstimate: true,
+      fare: calcFare(distanceKm, state.pickup, state.dropoff, activeVias, 0)
+    };
+  }
+  function showOfflineEstimate(activeVias, reason) {
+    state.routes = [buildOfflineEstimateRoute(activeVias)];
+    state.routesReceivedCount = 1;
+    state.routeListExpanded = false;
+    state.selectedRouteIndex = 0;
+    renderRouteOptions();
+    selectRoute(0);
+    showError(reason + ' Showing offline estimate: straight-line distance x ' +
+      state.settings.offlineRoadFactor.toFixed(2) + ' road factor, tolls excluded. Confirm before quoting.');
+    el.retryBtn.style.display = 'inline-block';
+  }
+
+  async function fetchRoutes() {
+    if (!state.pickup || !state.dropoff) return;
+    if (state.fetchAbortCtrl) state.fetchAbortCtrl.abort();
+    const ctrl = new AbortController();
+    state.fetchAbortCtrl = ctrl;
+
+    // Reset manual toll override on new trip search
+    state.manualTollCents = null;
+    if (el.tollManualInput) el.tollManualInput.value = '';
+
+    showError('');
+    clearMapLayers();
+    const activeViasEarly = state.vias.filter(v => v.lat != null && v.lng != null);
+    if (!navigator.onLine || !HERE_API_KEY) {
+      showOfflineEstimate(activeViasEarly,
+        !navigator.onLine ? 'You appear to be offline.' : 'No HERE API key set.');
+      return;
+    }
+    el.loading.style.display = 'block';
+    el.routeBox.style.display = 'none';
+    el.resultCard.style.display = 'none';
+    el.retryBtn.style.display = 'none';
+
+    try {
+      const origin = `${state.pickup.lat},${state.pickup.lng}`;
+      const dest = `${state.dropoff.lat},${state.dropoff.lng}`;
+      const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
+      const viaParams = activeVias.map(v => `&via=${v.lat},${v.lng}!stopDuration=0`).join('');
+      const departureTime = encodeURIComponent(new Date().toISOString());
+
+      // Max out HERE Routing v8 toll engine: request tolls, MYR currency, and live departureTime
+      const baseUrl = `https://router.hereapi.com/v8/routes?transportMode=car&origin=${origin}&destination=${dest}${viaParams}&return=summary,polyline,tolls&currency=MYR&departureTime=${departureTime}&apiKey=${HERE_API_KEY}`;
+
+      const reqPromises = [
+        fetch(`${baseUrl}&alternatives=6`, { signal: ctrl.signal }),
+        !activeVias.length
+          ? fetch(`${baseUrl}&routingMode=short`, { signal: ctrl.signal }).catch(() => null)
+          : Promise.resolve(null),
+        fetch(`${baseUrl}&avoid[features]=tollRoad`, { signal: ctrl.signal }).catch(() => null)
+      ];
+
+      const [mainRes, shortRes, tollFreeRes] = await Promise.all(reqPromises);
+      if (!mainRes.ok) throw new Error('HERE Routing HTTP ' + mainRes.status);
+      const mainData = await mainRes.json();
+
+      let processed = processHereRoutes(mainData.routes || [], activeVias, { isTollFreeCandidate: false });
+
+      if (shortRes && shortRes.ok) {
+        const shortData = await shortRes.json();
+        processed.push(...processHereRoutes(shortData.routes || [], activeVias, { isTollFreeCandidate: false }));
+      }
+
+      if (tollFreeRes && tollFreeRes.ok) {
+        const tfData = await tollFreeRes.json();
+        processed.push(...processHereRoutes(tfData.routes || [], activeVias, { isTollFreeCandidate: true }));
+      }
+
+      if (!processed.length) throw new Error('No routes found.');
+
+      processed.sort((a, b) => a.distanceKm - b.distanceKm);
+
+      state.routesReceivedCount = processed.length;
+      state.routes = filterNearDuplicateRoutes(processed, 1.0, 5);
+      state.routeListExpanded = false;
+      state.selectedRouteIndex = 0;
+      renderRouteOptions();
+      selectRoute(0);
+
+      const saved = loadSavedRoutes();
+      const validVias = activeVias.map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
+      const recentEntry = { pickup: state.pickup, dropoff: state.dropoff, vias: validVias };
+      saved.recent = [recentEntry, ...(saved.recent || []).filter(r =>
+        !(r.pickup?.title === state.pickup.title && r.dropoff?.title === state.dropoff.title)
+      )].slice(0, MAX_RECENT_ROUTES);
+      saveSavedRoutes(saved);
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      showOfflineEstimate(state.vias.filter(v => v.lat != null && v.lng != null),
+        'Route fetch failed: ' + err.message + '.');
+    } finally {
+      if (state.fetchAbortCtrl === ctrl) {
+        el.loading.style.display = 'none';
+      }
+    }
+  }
+
+  el.retryBtn.onclick = fetchRoutes;
+
+  function filterNearDuplicateRoutes(routes, maxDistanceKm = 1.0, maxDurationMin = 5) {
+    if (!routes.length) return [];
+    const sorted = [...routes].sort((a, b) => a.distanceKm - b.distanceKm);
+    const shortest = sorted[0];
+    const fastest = sorted.reduce((best, route) => route.durationMin < best.durationMin ? route : best, sorted[0]);
+    const tollFree = sorted.find(r => r.isTollFreeRoute);
+    const kept = [shortest];
+    if (fastest !== shortest) kept.push(fastest);
+    if (tollFree && !kept.includes(tollFree)) kept.push(tollFree);
+
+    for (const route of sorted) {
+      if (kept.includes(route)) continue;
+      const nearDuplicate = kept.some(existing =>
+        Math.abs(existing.distanceKm - route.distanceKm) <= maxDistanceKm &&
+        Math.abs(existing.durationMin - route.durationMin) <= maxDurationMin &&
+        existing.fare.tollCents === route.fare.tollCents &&
+        Boolean(existing.isTollFreeRoute) === Boolean(route.isTollFreeRoute)
+      );
+      if (!nearDuplicate) kept.push(route);
+    }
+    return kept.sort((a, b) => a.distanceKm - b.distanceKm);
+  }
+
+  function getVisibleRouteIndexes() {
+    const total = state.routes.length;
+    if (state.routeListExpanded || total <= 5) return state.routes.map((_, i) => i);
+    const visible = state.routes.slice(0, 5).map((_, i) => i);
+    const fastestIndex = state.routes.reduce((best, route, i, arr) => route.durationMin < arr[best].durationMin ? i : best, 0);
+    const tollFreeIndex = state.routes.findIndex(r => r.isTollFreeRoute);
+    [fastestIndex, tollFreeIndex, state.selectedRouteIndex].forEach(requiredIndex => {
+      if (requiredIndex >= 0 && !visible.includes(requiredIndex)) {
+        visible[visible.length - 1] = requiredIndex;
+      }
+    });
+    return [...new Set(visible)].sort((a, b) => a - b);
+  }
+
+  function renderRouteOptions() {
+    el.routeList.innerHTML = '';
+    const received = state.routesReceivedCount ?? state.routes.length;
+    el.routeCount.textContent = `${state.routes.length} distinct · ${received} received`;
+    el.routeBox.style.display = state.routes.length ? 'flex' : 'none';
+    const visibleIndexes = getVisibleRouteIndexes();
+    const fastestIndex = state.routes.reduce((best, route, i, arr) => route.durationMin < arr[best].durationMin ? i : best, 0);
+    const distanceValues = state.routes.map(r => r.distanceKm);
+    const timeValues = state.routes.map(r => r.durationMin);
+    const distanceRange = Math.max(1e-9, Math.max(...distanceValues) - Math.min(...distanceValues));
+    const timeRange = Math.max(1e-9, Math.max(...timeValues) - Math.min(...timeValues));
+    const bestBalanceIndex = state.routes.reduce((best, route, i) => {
+      const score = (route.distanceKm - Math.min(...distanceValues)) / distanceRange +
+        (route.durationMin - Math.min(...timeValues)) / timeRange;
+      const bestRoute = state.routes[best];
+      const bestScore = (bestRoute.distanceKm - Math.min(...distanceValues)) / distanceRange +
+        (bestRoute.durationMin - Math.min(...timeValues)) / timeRange;
+      return score < bestScore ? i : best;
+    }, 0);
+
+    visibleIndexes.forEach(idx => {
+      const rt = state.routes[idx];
+      const activeTollCents = getActiveTollCentsForRoute(rt);
+      const badges = [
+        idx === 0 ? '<span class="route-badge-shortest">Shortest</span>' : '',
+        idx === fastestIndex ? '<span class="route-badge-shortest">Fastest</span>' : '',
+        idx === bestBalanceIndex && idx !== fastestIndex && idx !== 0 ? '<span class="route-badge-shortest">Best Balance</span>' : '',
+        rt.isOfflineEstimate ? '<span class="route-badge-tollfree">Offline estimate</span>' : '',
+        (!rt.isOfflineEstimate && (rt.isTollFreeRoute || activeTollCents === 0)) ? '<span class="route-badge-tollfree">No Toll</span>' : ''
+      ].filter(Boolean).join(' ');
+
+      const tollSub = rt.isOfflineEstimate
+        ? `<span class="route-opt-toll">🛣️ Tolls unknown (offline)</span>`
+        : activeTollCents > 0
+        ? `<span class="route-opt-toll">🛣️ Toll: ${rm(activeTollCents)} (${rt.tollInfo.plazas.length} plaza${rt.tollInfo.plazas.length === 1 ? '' : 's'})</span>`
+        : `<span class="route-opt-toll">🛣️ Toll-free</span>`;
+
+      const card = document.createElement('div');
+      card.className = 'route-option-card' + (idx === state.selectedRouteIndex ? ' selected' : '');
+      card.innerHTML = `
+        <div class="route-opt-left">
+          <div class="route-opt-title">Option ${idx + 1} · ${formatDistanceKm(rt.distanceKm)} km ${badges}</div>
+          <div class="route-opt-meta-sub">Estimated travel time: ~${rt.durationMin} mins</div>
+        </div>
+        <div class="route-opt-right">
+          <span class="route-opt-fare">${rm(rt.fare.customerTotal)}</span>
+          ${tollSub}
+        </div>
+      `;
+      card.onclick = () => selectRoute(idx);
+      el.routeList.appendChild(card);
+    });
+
+    const canExpand = state.routes.length > 5;
+    el.routeExpandBtn.style.display = canExpand ? 'block' : 'none';
+    el.routeExpandBtn.textContent = state.routeListExpanded ? 'Show fewer routes' : `Show all ${state.routes.length} distinct routes`;
+    el.routeExpandBtn.setAttribute('aria-expanded', String(state.routeListExpanded));
+  }
+
+  el.routeExpandBtn.onclick = () => {
+    state.routeListExpanded = !state.routeListExpanded;
+    renderRouteOptions();
+  };
+
+  function makeSvgIcon(label, bg) {
+    const safeLabel = escHtml(label);
+    const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(String(bg || '')) ? bg : '#8e24aa';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="13" cy="13" r="11" fill="${safeBg}" stroke="#fff" stroke-width="2"/><text x="13" y="17" font-size="11" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">${safeLabel}</text></svg>`;
+    return new H.map.Icon(svg, { anchor: { x: 13, y: 13 } });
+  }
+
+  function renderTollBreakdown(rt) {
+    const plazaListEl = $('toll-plaza-list');
+    const countEl = $('toll-plaza-count');
+    const totalEl = $('calc-toll-total');
+    if (!plazaListEl) return;
+
+    const plazas = rt.tollInfo?.plazas || [];
+    const activeTollCents = getActiveTollCentsForRoute(rt);
+    const isManual = state.manualTollCents != null;
+
+    countEl.textContent = isManual ? 'manual' : String(plazas.length);
+    totalEl.textContent = rm(activeTollCents);
+    plazaListEl.innerHTML = '';
+
+    if (isManual) {
+      plazaListEl.innerHTML = `<div class="toll-plaza-row"><div><b>Manual Toll Override</b><span class="toll-plaza-meta">Auto HERE estimate: ${rm(rt.tollInfo?.totalCents || 0)}</span></div><span>${rm(activeTollCents)}</span></div>`;
+      return;
+    }
+
+    if (!plazas.length) {
+      plazaListEl.innerHTML = `<div class="toll-plaza-row"><span>${rt.isOfflineEstimate ? 'Tolls unknown in offline estimate. Use manual override if known.' : 'No highway tolls detected along this route.'}</span><span>RM 0.00</span></div>`;
+    } else {
+      plazas.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'toll-plaza-row';
+        row.innerHTML = `
+          <div>
+            <b>${escHtml(p.name)}</b>
+            <span class="toll-plaza-meta">${escHtml(p.system)} · ${escHtml(p.methodLabel)}</span>
+          </div>
+          <span>${rm(p.cents)}</span>
+        `;
+        plazaListEl.appendChild(row);
+      });
+    }
+
+    if (rt.tollInfo?.violatedAvoidToll) {
+      const warn = document.createElement('div');
+      warn.className = 'toll-notice-row';
+      warn.textContent = '⚠️ No completely toll-free road exists for part of this trip; unavoidable tolls are included.';
+      plazaListEl.appendChild(warn);
+    }
+    if (rt.tollInfo?.currencyUnsupported) {
+      const warn = document.createElement('div');
+      warn.className = 'toll-notice-row';
+      warn.textContent = '⚠️ Non-MYR toll tariff detected on a segment and excluded; verify or use manual override.';
+      plazaListEl.appendChild(warn);
+    }
+  }
+
+  function selectRoute(idx) {
+    state.selectedRouteIndex = idx;
+    const rt = state.routes[idx];
+    if (!rt) return;
+
+    renderRouteOptions();
+
+    el.resultCard.style.display = 'block';
+    $('total-fare').textContent = rm(rt.fare.customerTotal);
+    $('fare-distance').textContent = formatDistanceKm(rt.distanceKm) + ' km';
+    $('fare-duration').textContent = rt.durationMin + ' mins';
+
+    $('calc-distance-fare').textContent = rm(rt.fare.distanceFare);
+    $('urban-surcharge-row').style.display = rt.fare.urbanSurcharge > 0 ? 'flex' : 'none';
+    $('calc-urban-surcharge').textContent = rm(rt.fare.urbanSurcharge);
+    $('hill-surcharge-row').style.display = rt.fare.hillSurcharge > 0 ? 'flex' : 'none';
+    $('calc-hill-surcharge').textContent = rm(rt.fare.hillSurcharge);
+    $('long-haul-incentive-row').style.display = rt.fare.longHaul > 0 ? 'flex' : 'none';
+    $('calc-long-haul-incentive').textContent = rm(rt.fare.longHaul);
+    $('calc-transport-fare').textContent = rm(rt.fare.transportFare);
+    $('calc-exact-total').textContent = rm(rt.fare.exactTotal);
+    $('calc-rounding-adj').textContent = (rt.fare.roundingAdjustment > 0 ? '+' : rt.fare.roundingAdjustment < 0 ? '−' : '') + rm(Math.abs(rt.fare.roundingAdjustment));
+    renderTollBreakdown(rt);
+    $('calc-customer-total').textContent = rm(rt.fare.customerTotal);
+    $('calc-deduction').textContent = rm(rt.fare.deduction);
+    $('driver-net-fare').textContent = rm(rt.fare.driverGross);
+
+    const s = state.settings;
+    $('fare-policy-note').textContent = `Rate: ${rm(s.ratePerKm)}/km (min ${rm(s.minimumFare)}) · Commission: ${s.adminPercent}% on fare from RM10.00 (min ${rm(s.adminMinimum)}) · Tolls excluded from commission; fare rounded last, incl. tolls & charges.`;
+
+    initHereMapIfNeeded();
+    if (map && mapGroup && rt.points.length > 1) {
+      clearMapLayers();
+      const line = new H.geo.LineString();
+      rt.points.forEach(p => line.pushLatLngAlt(p.lat, p.lng, 0));
+      mapGroup.addObject(new H.map.Polyline(line, { style: { lineWidth: 5, strokeColor: '#8e24aa' } }));
+
+      // Plot Toll Plaza markers (T pins) along the selected route
+      (rt.tollInfo?.plazas || []).forEach(p => {
+        if (p.lat != null && p.lng != null) {
+          const tMarker = new H.map.Marker({ lat: p.lat, lng: p.lng }, { icon: makeSvgIcon('T', '#00695c') });
+          tMarker.addEventListener('tap', () => showMarkerBubble(
+            { lat: p.lat, lng: p.lng },
+            `<div style="padding:4px 6px;font-size:12px;"><b>${escHtml(p.name)}</b><br><span style="color:#555">${escHtml(p.system)} · ${rm(p.cents)} (${escHtml(p.methodLabel)})</span></div>`
+          ));
+          mapGroup.addObject(tMarker);
+        }
+      });
+
+      if (state.pickup) {
+        const pMarker = new H.map.Marker({ lat: state.pickup.lat, lng: state.pickup.lng }, { icon: makeSvgIcon('A', '#2e7d32') });
+        pMarker.addEventListener('tap', () => showMarkerBubble({ lat: state.pickup.lat, lng: state.pickup.lng }, `<div style="padding:4px 6px;font-size:12px;"><b>Pickup:</b> ${escHtml(state.pickup.title)}</div>`));
+        mapGroup.addObject(pMarker);
+      }
+      state.vias.filter(v => v.lat != null && v.lng != null).forEach((v, i) => {
+        const vMarker = new H.map.Marker({ lat: v.lat, lng: v.lng }, { icon: makeSvgIcon(String(i + 1), '#f57c00') });
+        vMarker.addEventListener('tap', () => showMarkerBubble({ lat: v.lat, lng: v.lng }, `<div style="padding:4px 6px;font-size:12px;"><b>Stop ${i + 1}:</b> ${escHtml(v.title)}</div>`));
+        mapGroup.addObject(vMarker);
+      });
+      if (state.dropoff) {
+        const dMarker = new H.map.Marker({ lat: state.dropoff.lat, lng: state.dropoff.lng }, { icon: makeSvgIcon('B', '#c62828') });
+        dMarker.addEventListener('tap', () => showMarkerBubble({ lat: state.dropoff.lat, lng: state.dropoff.lng }, `<div style="padding:4px 6px;font-size:12px;"><b>Drop-off:</b> ${escHtml(state.dropoff.title)}</div>`));
+        mapGroup.addObject(dMarker);
+      }
+      const bbox = mapGroup.getBoundingBox();
+      if (bbox) map.getViewModel().setLookAtData({ bounds: bbox, padding: { top: 24, right: 24, bottom: 24, left: 24 } });
+    }
+    state.lastCalc = rt;
+  }
+
+  function buildCustomerQuote() {
+    const rt = state.lastCalc;
+    if (!rt || !state.pickup || !state.dropoff) return '';
+    const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
+    const viaLines = activeVias.length
+      ? '\nStops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
+      : '';
+    const tollLine = rt.isOfflineEstimate
+      ? '\nTolls: excluded (offline estimate, to be confirmed)'
+      : rt.fare.tollCents > 0
+        ? `\nTolls: ${rm(rt.fare.tollCents)} (incl.)`
+        : '\nTolls: RM 0.00';
+    return `Rideshare MY Quote
+From: ${state.pickup.title}${viaLines}
+To: ${state.dropoff.title}
+Distance: ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)${tollLine}
+Estimated Total: ${rm(rt.fare.customerTotal)}`;
+  }
+
+  const copyCustBtn = $('copy-customer-btn');
+  const shareDriverBtn = $('share-btn');
+  copyCustBtn.onclick = async () => {
+    const txt = buildCustomerQuote();
+    if (!txt) return;
+    await copyTextSafe(txt);
+    flashCopied(copyCustBtn, '💬 Copy Customer Quote');
+  };
+  shareDriverBtn.onclick = async () => {
+    const rt = state.lastCalc;
+    if (!rt) return;
+    await copyTextSafe(buildCustomerQuote() + `\nDriver Net Collection (incl. tolls): ${rm(rt.fare.driverGross)}`);
+    flashCopied(shareDriverBtn, '📋 Copy Driver Log');
+  };
+  $('whatsapp-customer-btn').onclick = () => {
+    const txt = buildCustomerQuote();
+    if (txt) window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener,noreferrer');
+  };
+
+  $('pin-trip-btn').onclick = () => {
+    if (!state.pickup || !state.dropoff) return;
+    $('pin-inline-bar').style.display = 'flex';
+    $('pin-label-input').value = '';
+    $('pin-label-input').focus();
+  };
+  $('pin-inline-cancel').onclick = () => { $('pin-inline-bar').style.display = 'none'; };
+  $('pin-inline-save').onclick = () => {
+    if (!state.pickup || !state.dropoff) return;
+    const label = $('pin-label-input').value.trim();
+    const saved = loadSavedRoutes();
+    const validVias = state.vias.filter(v => v.lat != null && v.lng != null).map(v => ({ title: v.title, lat: v.lat, lng: v.lng }));
+    const isSameTrip = p =>
+      p.pickup?.title === state.pickup.title &&
+      p.dropoff?.title === state.dropoff.title &&
+      JSON.stringify(p.vias || []) === JSON.stringify(validVias);
+    saved.pinned = [
+      { label, pickup: state.pickup, dropoff: state.dropoff, vias: validVias },
+      ...(saved.pinned || []).filter(p => !isSameTrip(p))
+    ].slice(0, MAX_PINNED_ROUTES);
+    saveSavedRoutes(saved);
+    $('pin-inline-bar').style.display = 'none';
+  };
+
+  function populateSettingsForm() {
+    const s = state.settings;
+    $('setting-rate').value = centsToRm(s.ratePerKm);
+    $('setting-minimum').value = centsToRm(s.minimumFare);
+    $('setting-urban').value = centsToRm(s.urbanSurcharge);
+    $('setting-hill').value = centsToRm(s.hillSurcharge);
+    $('setting-longhaul-km').value = s.longHaulTriggerKm;
+    $('setting-longhaul-percent').value = s.longHaulPercent;
+    $('setting-longhaul-cap').value = centsToRm(s.longHaulCap);
+    $('setting-admin-percent').value = s.adminPercent;
+    $('setting-admin-min').value = centsToRm(s.adminMinimum);
+    $('setting-rounding').value = String(s.roundingUnit);
+    $('setting-offline-road-factor').value = s.offlineRoadFactor.toFixed(2);
+    $('setting-here-api-key').value = HERE_API_KEY;
+    if (el.tollPaymentSelect) el.tollPaymentSelect.value = state.tollPaymentPref;
+  }
+
+  function recalculateCurrentRoutes() {
+    if (!state.routes.length || !state.pickup || !state.dropoff) return;
+    const activeVias = state.vias.filter(v => v.lat != null && v.lng != null);
+    state.routes.forEach(rt => {
+      if (rt.isOfflineEstimate) {
+        rt.distanceKm = estimateOfflineDistanceKm(rt.points);
+        rt.durationMin = Math.max(1, Math.round(rt.distanceKm / 40 * 60));
+      }
+      if (rt.rawRoute) {
+        rt.tollInfo = extractHereRouteTolls(rt.rawRoute, state.tollPaymentPref);
+      }
+      const tollCents = getActiveTollCentsForRoute(rt);
+      rt.fare = calcFare(rt.distanceKm, state.pickup, state.dropoff, activeVias, tollCents);
+    });
+    renderRouteOptions();
+    selectRoute(state.selectedRouteIndex);
+  }
+
+  if (el.tollPaymentSelect) {
+    el.tollPaymentSelect.onchange = () => {
+      state.tollPaymentPref = el.tollPaymentSelect.value;
+      saveTollPaymentPref(state.tollPaymentPref);
+      recalculateCurrentRoutes();
+    };
+  }
+
+  if (el.tollManualInput) {
+    el.tollManualInput.oninput = () => {
+      const raw = el.tollManualInput.value.trim();
+      if (raw === '') {
+        state.manualTollCents = null;
+      } else {
+        const val = Number(raw);
+        state.manualTollCents = Number.isFinite(val) && val >= 0 ? rmToCents(val) : null;
+      }
+      recalculateCurrentRoutes();
+    };
+  }
+
+  $('save-settings-btn').onclick = () => {
+    const numVal = (id, fallback, maxVal = Infinity) => {
+      const raw = $('setting-' + id).value;
+      const n = raw === '' ? fallback : Number(raw);
+      return Number.isFinite(n) ? Math.min(maxVal, Math.max(0, n)) : fallback;
+    };
+    saveSettings({
+      ratePerKm: rmToCents(numVal('rate', centsToRm(DEFAULT_SETTINGS.ratePerKm), 100)),
+      minimumFare: Math.max(GUARANTEED_DRIVER_MIN_CENTS, rmToCents(numVal('minimum', centsToRm(DEFAULT_SETTINGS.minimumFare), 10000))),
+      urbanSurcharge: rmToCents(numVal('urban', centsToRm(DEFAULT_SETTINGS.urbanSurcharge), 10000)),
+      hillSurcharge: rmToCents(numVal('hill', centsToRm(DEFAULT_SETTINGS.hillSurcharge), 10000)),
+      longHaulTriggerKm: numVal('longhaul-km', DEFAULT_SETTINGS.longHaulTriggerKm, 100000),
+      longHaulPercent: numVal('longhaul-percent', DEFAULT_SETTINGS.longHaulPercent, 100),
+      longHaulCap: rmToCents(numVal('longhaul-cap', centsToRm(DEFAULT_SETTINGS.longHaulCap), 100000)),
+      adminPercent: numVal('admin-percent', DEFAULT_SETTINGS.adminPercent, 100),
+      adminMinimum: rmToCents(numVal('admin-min', centsToRm(DEFAULT_SETTINGS.adminMinimum), 10000)),
+      roundingUnit: Number($('setting-rounding').value),
+      offlineRoadFactor: numVal('offline-road-factor', DEFAULT_SETTINGS.offlineRoadFactor, 2)
+    });
+    const rawKeyInput = $('setting-here-api-key').value.trim();
+    const cleanedKey = sanitizeApiKey(rawKeyInput);
+    if (rawKeyInput && !cleanedKey) {
+      showError('Invalid HERE API key format (expected 20–128 alphanumeric, underscore, or hyphen characters).');
+      return;
+    }
+    const keyChanged = cleanedKey !== HERE_API_KEY;
+    if (keyChanged) {
+      const hadMapBefore = Boolean(map);
+      HERE_API_KEY = saveHereApiKey(cleanedKey);
+      updateApiKeyBanner();
+      if (!hadMapBefore && HERE_API_KEY) {
+        initHereMapIfNeeded();
+        if (state.pickup && state.dropoff) fetchRoutes();
+      } else if (hadMapBefore) {
+        showConfirm('Reload page now so the map SDK binds your updated HERE API key?', () => {
+          window.location.reload();
+        });
+      }
+    }
+    recalculateCurrentRoutes();
+    const saveBtn = $('save-settings-btn');
+    saveBtn.textContent = '✓ Saved';
+    setTimeout(() => { saveBtn.textContent = 'Save settings'; }, 1200);
+  };
+  $('reset-settings-btn').onclick = () => {
+    showConfirm('Restore all fare settings to defaults?', () => {
+      saveSettings({ ...DEFAULT_SETTINGS });
+      populateSettingsForm();
+      recalculateCurrentRoutes();
+    });
+  };
+  $('clear-history-btn').onclick = () => {
+    showConfirm('Clear all pinned and recent routes?', () => {
+      saveSavedRoutes({ pinned: [], recent: [] });
+    });
+  };
+  $('export-backup-btn').onclick = () => {
+    const blob = new Blob([JSON.stringify({ moneyUnit: 'cents', settings: { ...state.settings, moneyUnit: 'cents' }, routes: loadSavedRoutes() }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'rideshare-my-backup.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $('import-backup-btn').onclick = () => $('import-backup-file').click();
+  $('import-backup-file').onchange = e => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const d = JSON.parse(reader.result);
+        if (!d || typeof d !== 'object') throw new Error('Invalid JSON structure');
+        if (d.settings && typeof d.settings === 'object') {
+          const importedSettings = sanitizeSettings({ ...d.settings, moneyUnit: d.moneyUnit || d.settings.moneyUnit || 'rm' });
+          saveSettings(importedSettings);
+        }
+        if (d.routes && typeof d.routes === 'object') {
+          const pinned = Array.isArray(d.routes.pinned)
+            ? d.routes.pinned.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_PINNED_ROUTES)
+            : [];
+          const recent = Array.isArray(d.routes.recent)
+            ? d.routes.recent.map(sanitizeRouteRecord).filter(Boolean).slice(0, MAX_RECENT_ROUTES)
+            : [];
+          saveSavedRoutes({ pinned, recent });
+        }
+        showError('');
+        populateSettingsForm();
+        recalculateCurrentRoutes();
+      } catch { showError('Invalid backup JSON file.'); }
+    };
+    reader.readAsText(f);
+    e.target.value = '';
+  };
+
+  function runRegressionChecks() {
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: !!condition });
+    const originalSettings = state.settings;
+    try {
+      const cleaned = sanitizeSettings({ ratePerKm: -5, adminPercent: 250, roundingUnit: 3 });
+      check('Settings clamp invalid numeric values', cleaned.ratePerKm > 0 && cleaned.adminPercent === 100);
+      check('Unsupported rounding unit falls back', [1, 10, 50, 100].includes(cleaned.roundingUnit));
+
+      state.settings = sanitizeSettings({
+        ...DEFAULT_SETTINGS, ratePerKm: 200, minimumFare: 800, urbanSurcharge: 300,
+        hillSurcharge: 2500, longHaulTriggerKm: 0, longHaulPercent: 50,
+        longHaulCap: 99900, adminPercent: 150, adminMinimum: 0, roundingUnit: 10,
+        moneyUnit: 'cents'
+      });
+      const fare = calcFare(100, 'A', 'B', [], 450);
+      check('Zero long-haul trigger disables surcharge', fare.longHaul === 0);
+      check('Commission cannot exceed transport fare', fare.deduction <= fare.transportFare);
+      check('Driver collected income is at least 800 cents', fare.driverGross >= 800);
+      check('Rounding applies to all-in total incl. tolls', fare.customerTotal % 10 === 0 && fare.exactTotal === fare.transportFare + 450 && fare.roundingAdjustment === fare.customerTotal - fare.exactTotal && fare.driverGross === fare.customerTotal - fare.deduction);
+      const screenshotFare = calcFare(221.7, 'Kuala Lumpur', 'Cameron Highlands', [], 1553);
+      check('All-in total is rounded to the rounding unit', screenshotFare.customerTotal % 10 === 0 && screenshotFare.exactTotal === screenshotFare.transportFare + 1553);
+      const belowThreshold = calcFare(4, 'A', 'B');
+      check('Admin commission is zero below 1000 cents', belowThreshold.deduction === 0);
+      check('Fare calculations return integer cents', Object.values(fare).every(Number.isInteger));
+      const nuSentralFare = calcFare(10, 'Kapar Town', 'NU Sentral Shopping Centre, Brickfields, KL');
+      check('NU Sentral sub-pill applies urban surcharge', nuSentralFare.urbanSurcharge === 300);
+      const gentingEntryFare = calcFare(65, 'Kapar Town', 'Genting Sempah Entry / Rest Area, Bentong, Pahang');
+      check('Genting entry point applies highland surcharge', gentingEntryFare.hillSurcharge === 2500);
+      const mapPinUrbanFare = calcFare(10, { title: 'Kapar Town', lat: 3.138, lng: 101.375 }, { title: 'Persiaran Petronas', lat: 3.1578, lng: 101.7118 });
+      check('Coordinate zone applies urban surcharge to map pins', mapPinUrbanFare.urbanSurcharge === 300);
+      const safeHighlight = highlightMatch('Landmark & Mall', 'amp');
+      check('Highlight does not match HTML entities', safeHighlight === 'Landmark &amp; Mall');
+      check('Route record sanitizer rejects invalid coordinates', sanitizeRouteRecord({ pickup: { title: 'A', lat: 'bad', lng: 101 }, dropoff: { title: 'B', lat: 3, lng: 101 } }) === null);
+
+      const mockTollRoute = {
+        sections: [
+          {
+            tolls: [
+              {
+                tollSystem: 'Malaysian Highway Toll Rate System',
+                tollCollectionLocations: [{ location: { lat: 3.0954, lng: 101.4758 } }],
+                fares: [
+                  { id: 'f1', name: 'Malaysian Highway Toll Rate System', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } },
+                  { id: 'f2', name: 'Malaysian Highway Toll Rate System', price: { value: 2.30, currency: 'MYR', paymentMethods: ['cash'] } }
+                ]
+              },
+              {
+                tollSystem: 'Malaysian Highway Toll Rate System',
+                tollCollectionLocations: [{ location: { lat: 3.3522, lng: 101.7785 } }],
+                fares: [
+                  { id: 'f3', name: 'Malaysian Highway Toll Rate System', price: { value: 3.10, currency: 'MYR', paymentMethods: ['transponder'] } }
+                ]
+              }
+            ]
+          },
+          {
+            tolls: [{
+              tollSystem: 'Malaysian Highway Toll Rate System',
+              fares: [
+                { id: 'f1', name: 'Malaysian Highway Toll Rate System', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } }
+              ]
+            }]
+          }
+        ]
+      };
+      const tollExtracted = extractHereRouteTolls(mockTollRoute, 'transponder');
+      check(
+        'HERE toll extractor deduplicates multi-leg IDs and resolves Setia Alam & Genting Entry plazas',
+        tollExtracted.totalCents === 520 &&
+        tollExtracted.plazas.length === 2 &&
+        tollExtracted.plazas[0].name === 'Plaza Tol Setia Alam' &&
+        tollExtracted.plazas[1].name === 'Genting Sempah Tunnel / Genting Highlands Entry'
+      );
+
+      // Multi-plaza generic names inside a single toll object with distinct locations must NOT collapse together
+      const multiPlazaSingleTollObj = extractHereRouteTolls({
+        sections: [{ tolls: [{
+          tollSystem: 'Malaysian Highway Toll Rate System',
+          tollCollectionLocations: [
+            { location: { lat: 3.0954, lng: 101.4758 } },
+            { location: { lat: 3.2484, lng: 101.7258 } }
+          ],
+          fares: [
+            { id: 'm1', name: 'Malaysian Highway Toll Rate System', price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } },
+            { id: 'm2', name: 'Malaysian Highway Toll Rate System', price: { value: 3.50, currency: 'MYR', paymentMethods: ['transponder'] } }
+          ]
+        }] }]
+      }, 'transponder');
+      check(
+        'Multi-plaza generic fares with distinct coordinates remain separate plazas',
+        multiPlazaSingleTollObj.totalCents === 560 &&
+        multiPlazaSingleTollObj.plazas.length === 2 &&
+        multiPlazaSingleTollObj.plazas[0].name === 'Plaza Tol Setia Alam' &&
+        multiPlazaSingleTollObj.plazas[1].name === 'Plaza Tol Gombak'
+      );
+      // 2 plazas x 2 payment tiers in one toll object must not double-count,
+      // in either fare ordering HERE might emit.
+      const twoByTwo = fareList => extractHereRouteTolls({
+        sections: [{ tolls: [{
+          tollSystem: 'Malaysian Highway Toll Rate System',
+          tollCollectionLocations: [
+            { location: { lat: 3.0954, lng: 101.4758 } },
+            { location: { lat: 3.2484, lng: 101.7258 } }
+          ],
+          fares: fareList
+        }] }]
+      }, 'transponder');
+      const tierFare = (id, value, method) => ({
+        id, name: 'Malaysian Highway Toll Rate System',
+        price: { value, currency: 'MYR', paymentMethods: [method] }
+      });
+      const blockedTiers = twoByTwo([
+        tierFare('a1', 2.10, 'transponder'), tierFare('a2', 2.30, 'cash'),
+        tierFare('b1', 3.50, 'transponder'), tierFare('b2', 3.70, 'cash')
+      ]);
+      check('Two plazas x two tiers (blocked) counts one tier per plaza',
+        blockedTiers.totalCents === 560 && blockedTiers.plazas.length === 2 &&
+        blockedTiers.plazas[0].name === 'Plaza Tol Setia Alam' &&
+        blockedTiers.plazas[1].name === 'Plaza Tol Gombak');
+      const interleavedTiers = twoByTwo([
+        tierFare('a1', 2.10, 'transponder'), tierFare('b1', 3.50, 'transponder'),
+        tierFare('a2', 2.30, 'cash'), tierFare('b2', 3.70, 'cash')
+      ]);
+      check('Two plazas x two tiers (interleaved) counts one tier per plaza',
+        interleavedTiers.totalCents === 560 && interleavedTiers.plazas.length === 2 &&
+        interleavedTiers.plazas[0].name === 'Plaza Tol Setia Alam' &&
+        interleavedTiers.plazas[1].name === 'Plaza Tol Gombak');
+
+      const genericNoLoc = extractHereRouteTolls({
+        sections: [{ tolls: [{
+          tollSystem: 'Malaysian Highway Toll Rate System',
+          fares: [
+            { id: 'g1', name: 'Malaysian Highway Toll Rate System',
+              price: { value: 2.10, currency: 'MYR', paymentMethods: ['transponder'] } },
+            { id: 'g2', name: 'Malaysian Highway Toll Rate System',
+              price: { value: 2.30, currency: 'MYR', paymentMethods: ['cash'] } }
+          ]
+        }] }]
+      }, 'transponder');
+      check('Generic toll without location counts one payment tier only',
+        genericNoLoc.totalCents === 210 && genericNoLoc.plazas.length === 1);
+      check('API key sanitizer rejects junk and accepts key shape',
+        sanitizeApiKey('  not a key!! ') === '' &&
+        sanitizeApiKey('AbC_123-xyzABC_123-xyzABC') === 'AbC_123-xyzABC_123-xyzABC');
+      const offlineKm = estimateOfflineDistanceKm([
+        { lat: 3.1390, lng: 101.6869 }, { lat: 3.1578, lng: 101.7118 }
+      ]);
+      check('Offline estimate applies road factor over straight line',
+        offlineKm > 4 && offlineKm < 6);
+      check('Offline road factor setting clamps to 1.00-2.00',
+        sanitizeSettings({ offlineRoadFactor: 99 }).offlineRoadFactor === 2 &&
+        sanitizeSettings({ offlineRoadFactor: 0.5 }).offlineRoadFactor === 1 &&
+        sanitizeSettings({}).offlineRoadFactor === 1.30);
+    } catch (err) {
+      results.push({ name: 'Regression harness exception: ' + (err?.message || 'unknown error'), passed: false });
+    } finally {
+      state.settings = originalSettings;
+    }
+    const failed = results.filter(r => !r.passed);
+    const badge = $('regression-status');
+    if (badge) {
+      badge.textContent = failed.length ? `· ${failed.length} check(s) need review` : `· ${results.length}/${results.length} checks passed`;
+      badge.style.color = failed.length ? '#c62828' : '#16803c';
+      badge.title = failed.length ? failed.map(r => r.name).join('; ') : 'Built-in regression checks passed';
+    }
+  }
+
+
+  /* ===== v7.8.0 consolidated customer booking (from RideDirect form) ===== */
+  const DRIVER_WHATSAPP = '60108988182';
+  const booking = { type:'normal', flightType:'Arrival',
+    luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
+  const AIRPORTS = [
+    ['Kuala Lumpur International Airport Terminal 1 (KLIA T1)',2.7456,101.7099],
+    ['Kuala Lumpur International Airport Terminal 2 (KLIA T2)',2.7433,101.6869],
+    ['Sultan Abdul Aziz Shah Airport (Subang / SZB)',3.1306,101.5490],
+    ['Penang International Airport (PEN)',5.2971,100.2769],
+    ['Langkawi International Airport (LGK)',6.3297,99.7287],
+    ['Kota Kinabalu International Airport (BKI)',5.9372,116.0512],
+    ['Kuching International Airport (KCH)',1.4847,110.3469],
+    ['Senai International Airport (JHB)',1.6413,103.6699]
+  ];
+  const bkToast = msg => { const t=$('bk-toast'); t.textContent=msg; t.style.display='block';
+    clearTimeout(bkToast._h); bkToast._h=setTimeout(()=>t.style.display='none',4200); };
+  function setMode(mode, lock=false){
+    document.body.classList.toggle('mode-customer', mode==='customer');
+    document.body.classList.toggle('mode-locked', !!lock);
+    $('mode-customer-btn').classList.toggle('active', mode==='customer');
+    $('mode-driver-btn').classList.toggle('active', mode!=='customer');
+    document.querySelector('.header-row h2').textContent =
+      mode==='customer' ? 'Book Your Ride' : 'Fare Estimator';
+  }
+  $('mode-customer-btn').onclick = () => setMode('customer');
+  $('mode-driver-btn').onclick = () => setMode('driver');
+  function paxValid(){
+    const a=+$('bkAdults').value, c=+$('bkChildren').value;
+    const ok = a<=3 && (a===3 ? c===0 : c<=2);
+    const w=$('bk-pax-warn');
+    w.style.display = ok ? 'none' : 'block';
+    if(!ok) w.textContent = a===3
+      ? 'Sedan limit: with 3 adults, no children can be carried.'
+      : 'Sedan limit exceeded: maximum 2 adults + 2 children.';
+    return ok;
+  }
+  $('bkAdults').onchange = paxValid; $('bkChildren').onchange = paxValid;
+  function setBookingType(type){
+    booking.type=type;
+    $('tab-normal').classList.toggle('active',type==='normal');
+    $('tab-airport').classList.toggle('active',type==='airport');
+    $('airport-fields').style.display = type==='airport' ? 'block' : 'none';
+    $('airport-select-wrap').style.display = type==='airport' ? 'block' : 'none';
+  }
+  $('tab-normal').onclick=()=>setBookingType('normal');
+  $('tab-airport').onclick=()=>setBookingType('airport');
+  function setFlightType(ft){
+    booking.flightType=ft;
+    $('btn-arrival').classList.toggle('active',ft==='Arrival');
+    $('btn-departure').classList.toggle('active',ft==='Departure');
+    $('airportSelect').value='';
+  }
+  $('btn-arrival').onclick=()=>setFlightType('Arrival');
+  $('btn-departure').onclick=()=>setFlightType('Departure');
+  AIRPORTS.forEach(([name],i)=>{ const o=document.createElement('option');
+    o.value=String(i); o.textContent=name; $('airportSelect').appendChild(o); });
+  $('airportSelect').onchange = e => {
+    const apt=AIRPORTS[+e.target.value]; if(!apt) return;
+    const place={ title:apt[0], lat:apt[1], lng:apt[2] };
+    if(booking.flightType==='Arrival'){ state.pickup=place; $('pickup').value=apt[0]; }
+    else { state.dropoff=place; $('dropoff').value=apt[0]; }
+    syncInputStates();
+    if(state.pickup && state.dropoff) fetchRoutes();
+    else bkToast('Airport set. Now select the other end from the suggestions.');
+  };
+  document.querySelectorAll('[data-lug]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.lug, next=booking.luggage[id]+(+b.dataset.d);
+    if(id==='luggageLarge' && next>3){ bkToast('Maximum 3 large check-in bags for sedan boot space.'); return; }
+    booking.luggage[id]=Math.max(0,Math.min(6,next));
+    $(id).textContent=booking.luggage[id];
+  });
+  function bookingData(){
+    const rt=state.lastCalc;
+    const dt=$('dateTime').value ? new Date($('dateTime').value) : null;
+    return { rt, name:$('paxName').value.trim(), phone:$('phoneNum').value.trim(),
+      when: dt && !isNaN(dt) ? dt.toLocaleString('en-MY',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}) : '',
+      adults:$('bkAdults').value, children:$('bkChildren').value,
+      flight:$('flightNum').value.trim().toUpperCase() };
+  }
+  function tollLines(rt){
+    if(rt.isOfflineEstimate) return 'Tolls: to be confirmed (offline estimate)';
+    const plazas=rt.tollInfo?.plazas||[];
+    if(state.manualTollCents!=null) return `Tolls: ${rm(rt.fare.tollCents)} (incl.)`;
+    if(!plazas.length) return 'Tolls: RM 0.00';
+    return `Tolls: ${rm(rt.fare.tollCents)} (incl.)\n` +
+      plazas.map(p=>`  • ${p.name}: ${rm(p.cents)}`).join('\n');
+  }
+  function buildBookingMessage(){
+    const d=bookingData(), rt=d.rt;
+    const vias=state.vias.filter(v=>v.lat!=null&&v.lng!=null);
+    let m=`*NEW E-HAILING BOOKING REQUEST*\n------------------------------------\n`;
+    m+=`*Booking Type:* ${booking.type==='normal'?'Normal Sedan Booking':'Airport Transfer ('+booking.flightType+')'}\n`;
+    m+=`*Passenger Name:* ${d.name}\n*Contact:* ${d.phone}\n`;
+    m+=`*Pickup:* ${state.pickup.title}\n`;
+    if(vias.length) m+=`*Stops:* ${vias.map((v,i)=>`(${i+1}) ${v.title}`).join(' → ')}\n`;
+    m+=`*Drop-off:* ${state.dropoff.title}\n*Date & Time:* ${d.when}\n------------------------------------\n`;
+    m+=`*Passengers:* ${d.adults} Adult(s), ${d.children} Child(ren) (12 yrs & below)\n`;
+    if(booking.type==='airport'){
+      m+=`*Flight No:* ${d.flight||'N/A'}\n`;
+      m+=`*Luggage:* ${booking.luggage.luggageLarge} Large, ${booking.luggage.luggageMedium} Medium, ${booking.luggage.luggageSmall} Small\n`;
+    }
+    m+=`------------------------------------\n*Distance:* ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)\n`;
+    m+=`*${tollLines(rt)}*\n*Estimated Total (rounded, incl. tolls): ${rm(rt.fare.customerTotal)}*`;
+    return m;
+  }
+  $('booking-submit').onclick=()=>{
+    const d=bookingData();
+    if(!d.name) return bkToast('Please enter your full name.');
+    if(d.phone.replace(/\D/g,'').length<9) return bkToast('Please enter a valid phone number.');
+    if(!d.when) return bkToast('Please select date and time.');
+    if(new Date($('dateTime').value) < new Date(Date.now()-5*60000))
+      return bkToast('Date and time is in the past.');
+    if(!paxValid()) return bkToast('Passenger count exceeds sedan capacity.');
+    if(!state.pickup||!state.dropoff||!d.rt)
+      return bkToast('Select pickup and drop-off from the suggestions so the fare can calculate.');
+    const rows=[['Type',booking.type==='normal'?'Normal Booking':'Airport Transfer ('+booking.flightType+')'],
+      ['Name',d.name],['Phone',d.phone],['Pickup',state.pickup.title],
+      ['Drop-off',state.dropoff.title],['Date & time',d.when],
+      ['Passengers',`${d.adults} adult(s), ${d.children} child(ren)`]];
+    if(booking.type==='airport') rows.push(['Flight',d.flight||'N/A'],
+      ['Luggage',`${booking.luggage.luggageLarge}L / ${booking.luggage.luggageMedium}M / ${booking.luggage.luggageSmall}S`]);
+    rows.push(['Distance',`${formatDistanceKm(d.rt.distanceKm)} km (~${d.rt.durationMin} mins)`],
+      ['Tolls',d.rt.isOfflineEstimate?'To be confirmed':rm(d.rt.fare.tollCents)],
+      ['Estimated total',rm(d.rt.fare.customerTotal)]);
+    $('bk-modal-body').innerHTML=rows.map(([k,v])=>
+      `<div class="bk-row"><span>${escHtml(k)}</span><span>${escHtml(v)}</span></div>`).join('');
+    $('bk-modal').classList.add('open');
+  };
+  $('bk-close').onclick=()=>$('bk-modal').classList.remove('open');
+  $('bk-modal').addEventListener('click',e=>{ if(e.target.id==='bk-modal') e.target.classList.remove('open'); });
+  $('bk-send').onclick=()=>{
+    window.open('https://wa.me/'+DRIVER_WHATSAPP+'?text='+
+      encodeURIComponent(buildBookingMessage()),'_blank','noopener,noreferrer');
+    $('bk-modal').classList.remove('open');
+  };
+  if(new URLSearchParams(location.search).get('mode')==='customer') setMode('customer',true);
+
+  updateHostBadge();
+  warmUpUserGeoSilently();
+  runRegressionChecks();
+  populateSettingsForm();
+  renderQuickBar();
+})();
+</script>
 </body>
 </html>
