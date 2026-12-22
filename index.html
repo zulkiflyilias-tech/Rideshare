@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.9.4">
+<meta name="application-version" content="7.9.5">
 <meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
 <title>Rideshare MY Booking</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
@@ -877,7 +877,7 @@
     .share-actions {grid-template-columns:1fr}
   }
 
-  /* v7.9.4 consolidated booking */
+  /* v7.9.5 consolidated booking */
   .mode-tabs,.booking-tabs,.flight-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
   .mode-tabs button,.booking-tabs button,.flight-tabs button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
   .mode-tabs button.active,.booking-tabs button.active,.flight-tabs button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
@@ -931,7 +931,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">CONSOLIDATED v7.9.4 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">CONSOLIDATED v7.9.5 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -1562,7 +1562,7 @@
   }
 
   const state = {
-    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.4: customers always get published rates
+    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.5: customers always get published rates
     pickup: null,
     dropoff: null,
     vias: [],
@@ -3604,8 +3604,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
 
-  /* ===== v7.9.4 consolidated customer booking (from RideDirect form) ===== */
-  const DRIVER_WHATSAPP = '60108988182';
+  /* ===== v7.9.5 consolidated customer booking (from RideDirect form) ===== */
   const booking = { ref:'',
     luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
   const bkToast = msg => { const t=$('bk-toast'); t.textContent=msg; t.style.display='block';
@@ -3715,7 +3714,9 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   $('bk-close').onclick=()=>$('bk-modal').classList.remove('open');
   $('bk-modal').addEventListener('click',e=>{ if(e.target.id==='bk-modal') e.target.classList.remove('open'); });
   $('bk-send').onclick=()=>{
-    window.open('https://wa.me/'+DRIVER_WHATSAPP+'?text='+
+    const raw=$('phoneNum').value.replace(/\D/g,'');
+    const customerPhone = raw.startsWith('60') ? raw : raw.startsWith('0') ? '60'+raw.slice(1) : '60'+raw;
+    window.open('https://wa.me/'+customerPhone+'?text='+
       encodeURIComponent(buildBookingMessage()),'_blank','noopener,noreferrer');
     $('bk-modal').classList.remove('open');
   };
