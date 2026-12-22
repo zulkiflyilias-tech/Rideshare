@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.8.0">
+<meta name="application-version" content="7.8.2">
 <meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
-<title>Rideshare MY Personal Edition v7.8.0</title>
+<title>Rideshare MY Personal Edition v7.8.2</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -877,7 +877,7 @@
     .share-actions {grid-template-columns:1fr}
   }
 
-  /* v7.8.0 consolidated booking */
+  /* v7.8.2 consolidated booking */
   .mode-tabs,.booking-tabs,.flight-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
   .mode-tabs button,.booking-tabs button,.flight-tabs button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
   .mode-tabs button.active,.booking-tabs button.active,.flight-tabs button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
@@ -928,7 +928,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">CONSOLIDATED v7.8.0 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">CONSOLIDATED v7.8.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -3234,16 +3234,11 @@
     const viaLines = activeVias.length
       ? '\nStops: ' + activeVias.map((v, i) => `(${i + 1}) ${v.title.split(',')[0]}`).join(' → ')
       : '';
-    const tollLine = rt.isOfflineEstimate
-      ? '\nTolls: excluded (offline estimate, to be confirmed)'
-      : rt.fare.tollCents > 0
-        ? `\nTolls: ${rm(rt.fare.tollCents)} (incl.)`
-        : '\nTolls: RM 0.00';
     return `Rideshare MY Quote
 From: ${state.pickup.title}${viaLines}
 To: ${state.dropoff.title}
-Distance: ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)${tollLine}
-Estimated Total: ${rm(rt.fare.customerTotal)}`;
+Distance: ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)
+Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
   const copyCustBtn = $('copy-customer-btn');
@@ -3610,7 +3605,7 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
   }
 
 
-  /* ===== v7.8.0 consolidated customer booking (from RideDirect form) ===== */
+  /* ===== v7.8.2 consolidated customer booking (from RideDirect form) ===== */
   const DRIVER_WHATSAPP = '60108988182';
   const booking = { type:'normal', flightType:'Arrival',
     luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
@@ -3689,14 +3684,6 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
       adults:$('bkAdults').value, children:$('bkChildren').value,
       flight:$('flightNum').value.trim().toUpperCase() };
   }
-  function tollLines(rt){
-    if(rt.isOfflineEstimate) return 'Tolls: to be confirmed (offline estimate)';
-    const plazas=rt.tollInfo?.plazas||[];
-    if(state.manualTollCents!=null) return `Tolls: ${rm(rt.fare.tollCents)} (incl.)`;
-    if(!plazas.length) return 'Tolls: RM 0.00';
-    return `Tolls: ${rm(rt.fare.tollCents)} (incl.)\n` +
-      plazas.map(p=>`  • ${p.name}: ${rm(p.cents)}`).join('\n');
-  }
   function buildBookingMessage(){
     const d=bookingData(), rt=d.rt;
     const vias=state.vias.filter(v=>v.lat!=null&&v.lng!=null);
@@ -3712,7 +3699,7 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
       m+=`*Luggage:* ${booking.luggage.luggageLarge} Large, ${booking.luggage.luggageMedium} Medium, ${booking.luggage.luggageSmall} Small\n`;
     }
     m+=`------------------------------------\n*Distance:* ${formatDistanceKm(rt.distanceKm)} km (~${rt.durationMin} mins)\n`;
-    m+=`*${tollLines(rt)}*\n*Estimated Total (rounded, incl. tolls): ${rm(rt.fare.customerTotal)}*`;
+    m+=`*Total fare including tolls: ${rm(rt.fare.customerTotal)}*`;
     return m;
   }
   $('booking-submit').onclick=()=>{
@@ -3732,8 +3719,7 @@ Estimated Total: ${rm(rt.fare.customerTotal)}`;
     if(booking.type==='airport') rows.push(['Flight',d.flight||'N/A'],
       ['Luggage',`${booking.luggage.luggageLarge}L / ${booking.luggage.luggageMedium}M / ${booking.luggage.luggageSmall}S`]);
     rows.push(['Distance',`${formatDistanceKm(d.rt.distanceKm)} km (~${d.rt.durationMin} mins)`],
-      ['Tolls',d.rt.isOfflineEstimate?'To be confirmed':rm(d.rt.fare.tollCents)],
-      ['Estimated total',rm(d.rt.fare.customerTotal)]);
+      ['Total fare including tolls',rm(d.rt.fare.customerTotal)]);
     $('bk-modal-body').innerHTML=rows.map(([k,v])=>
       `<div class="bk-row"><span>${escHtml(k)}</span><span>${escHtml(v)}</span></div>`).join('');
     $('bk-modal').classList.add('open');
