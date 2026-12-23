@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="7.9.5">
+<meta name="application-version" content="7.9.6">
 <meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
 <title>Rideshare MY Booking</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
@@ -877,7 +877,7 @@
     .share-actions {grid-template-columns:1fr}
   }
 
-  /* v7.9.5 consolidated booking */
+  /* v7.9.6 consolidated booking */
   .mode-tabs,.booking-tabs,.flight-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
   .mode-tabs button,.booking-tabs button,.flight-tabs button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
   .mode-tabs button.active,.booking-tabs button.active,.flight-tabs button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
@@ -916,6 +916,31 @@
   #bk-send{background:var(--green);color:#fff}#bk-close{background:#eee}
   #bk-toast{display:none;background:#263238;color:#fff;border-radius:9px;padding:9px 12px;font-size:12.5px;margin:8px 0}
   @media(max-width:480px){.bk-grid{grid-template-columns:1fr}.lug-grid{grid-template-columns:1fr 1fr 1fr}}
+
+  /* v7.9.6 Grab-style searchbar + visible driver button */
+  .driver-btn{border:1.5px solid var(--primary);background:#fff;color:var(--primary);font-weight:800;font-size:12.5px;padding:7px 14px;border-radius:999px;cursor:pointer;flex-shrink:0}
+  body:not(.mode-customer) .driver-btn{background:var(--primary);color:#fff}
+  .grab-top{display:flex;align-items:center;justify-content:space-between;margin:2px 0 14px}
+  .grab-back{border:0;background:none;font-size:24px;cursor:pointer;padding:2px 6px;color:#111}
+  .now-later{display:flex;background:#f0f0f0;border-radius:999px;padding:4px}
+  .now-later button{border:0;background:transparent;padding:8px 18px;border-radius:999px;font-weight:700;font-size:14px;color:#777;cursor:pointer}
+  .now-later button.active{background:#fff;color:#111;box-shadow:0 1px 6px #0002}
+  .grab-globe{font-size:22px}
+  .routing-wrapper{gap:10px}
+  .route-label{display:none}
+  .grab-row{display:flex;align-items:center;gap:12px}
+  .grab-marker{width:26px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;position:relative}
+  .grab-dot{width:22px;height:22px;border-radius:50%;background:#1a73e8;border:5px solid #cfe3fc;box-sizing:border-box}
+  .grab-pin{font-size:24px;line-height:1;color:#e53935}
+  .grab-dots{position:absolute;top:26px;color:#bbb;font-size:11px;line-height:.9;letter-spacing:2px}
+  .grab-row .input-container{flex:1;min-width:0}
+  .location-input{padding:15px 84px 15px 16px;border:1.5px solid #ddd;border-radius:12px;font-size:15.5px;background:#fff}
+  .location-input:focus{border-color:#00a651;box-shadow:0 0 0 1px #00a651;background:#fff}
+  .clear-btn{background:#757575!important;color:#fff!important;width:24px;height:24px;font-size:16px!important;line-height:1}
+  #add-via-btn{background:none;border:0;box-shadow:none;font-size:26px;font-weight:400;color:#333;padding:2px 6px;border-radius:50%}
+  body.mode-customer #add-via-btn{display:flex!important}
+  .swap-divider{display:none}
+  .suggestions{left:0;right:0}
 </style>
 <script src="https://js.api.here.com/v3/3.2/mapsjs-core.js" type="text/javascript" charset="utf-8"></script>
 <script src="https://js.api.here.com/v3/3.2/mapsjs-service.js" type="text/javascript" charset="utf-8"></script>
@@ -931,7 +956,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">CONSOLIDATED v7.9.5 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <button type="button" id="driver-btn" class="driver-btn">🚗 Driver</button><span class="version">CONSOLIDATED v7.9.6 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -956,32 +981,35 @@
     </section>
     <div id="quick-bar" class="quick-bar" aria-label="Saved and recent routes"></div>
 
+    <div class="grab-top"><button type="button" class="grab-back" aria-label="Back" onclick="window.scrollTo(0,0)">←</button>
+      <div class="now-later"><button type="button" id="when-now" class="active">⚡ Now</button><button type="button" id="when-later">🗓 Later</button></div>
+      <span class="grab-globe">🌐</span></div>
     <div class="routing-wrapper">
-      <label class="route-label" for="pickup">Pickup from *</label>
+      <div class="grab-row"><div class="grab-marker"><span class="grab-dot"></span><span class="grab-dots">•••</span></div>
       <div class="input-container">
-        <input class="location-input" type="text" id="pickup" placeholder="Pickup from (e.g. Setia Alam, KLCC, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
+        <input class="location-input" type="text" id="pickup" placeholder="Pickup from" autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
         <div class="action-group">
           <button class="icon-btn" id="current-loc-btn" title="Use current location" aria-label="Use current location">🎯</button>
           <button class="icon-btn clear-btn" id="clear-pickup" title="Clear pickup" aria-label="Clear pickup">&times;</button>
         </div>
         <div id="pickup-suggestions" class="suggestions" role="listbox"></div>
-      </div>
+      </div></div>
 
       <div id="via-list" class="via-list"></div>
 
       <div class="swap-divider">
         <button class="swap-btn" id="swap-locations-btn" title="Swap pickup and drop-off" aria-label="Swap pickup and drop-off">⇅</button>
-        <button class="add-stop-btn" id="add-via-btn" type="button" title="Add intermediate stop">+ Add Stop</button>
+        
       </div>
 
-      <label class="route-label" for="dropoff">To destination *</label>
+      <div class="grab-row"><div class="grab-marker"><span class="grab-pin">📍</span></div>
       <div class="input-container">
-        <input class="location-input" type="text" id="dropoff" placeholder="To destination (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
+        <input class="location-input" type="text" id="dropoff" placeholder="To destination" autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
         <div class="action-group">
-          <button class="icon-btn clear-btn" id="clear-dropoff" title="Clear drop-off" aria-label="Clear drop-off">&times;</button>
+          <button class="icon-btn clear-btn" id="clear-dropoff" title="Clear drop-off" aria-label="Clear drop-off">&times;</button><button class="add-stop-btn" id="add-via-btn" type="button" title="Add stop" aria-label="Add stop">+</button>
         </div>
         <div id="dropoff-suggestions" class="suggestions" role="listbox"></div>
-      </div>
+      </div></div>
     </div>
 
 
@@ -1562,7 +1590,7 @@
   }
 
   const state = {
-    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.5: customers always get published rates
+    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v7.9.6: customers always get published rates
     pickup: null,
     dropoff: null,
     vias: [],
@@ -3604,7 +3632,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
 
-  /* ===== v7.9.5 consolidated customer booking (from RideDirect form) ===== */
+  /* ===== v7.9.6 consolidated customer booking (from RideDirect form) ===== */
   const booking = { ref:'',
     luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
   const bkToast = msg => { const t=$('bk-toast'); t.textContent=msg; t.style.display='block';
@@ -3743,7 +3771,12 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   document.querySelectorAll('[data-lug]').forEach(b=>b.addEventListener('click',saveDraft));
   const _bkSend=$('bk-send').onclick;
   $('bk-send').onclick=()=>{ _bkSend(); try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} };
-  setMode(new URLSearchParams(location.search).get('mode')==='driver' ? 'driver' : 'customer', true);
+  setMode(new URLSearchParams(location.search).get('mode')==='driver' ? 'driver' : 'customer', false);
+  const syncDriverBtn=()=>{$('driver-btn').textContent=document.body.classList.contains('mode-customer')?'🚗 Driver':'👤 Customer';};
+  $('driver-btn').onclick=()=>{const toDriver=document.body.classList.contains('mode-customer');setMode(toDriver?'driver':'customer',false);syncDriverBtn();history.replaceState(null,'',toDriver?'?mode=driver':'?mode=customer');};
+  syncDriverBtn();
+  $('when-now').onclick=()=>{$('when-now').classList.add('active');$('when-later').classList.remove('active');const d=new Date(Date.now()+15*60000);$('dateTime').value=new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);$('dateTime').dispatchEvent(new Event('change'));};
+  $('when-later').onclick=()=>{$('when-later').classList.add('active');$('when-now').classList.remove('active');$('dateTime').focus();$('dateTime').showPicker&&$('dateTime').showPicker();};
   if(document.body.classList.contains('mode-customer') && !HERE_API_KEY){
     const m=$('map'); if(m) m.style.display='none';
   }
