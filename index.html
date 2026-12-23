@@ -4,7 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#8e24aa">
-<meta name="application-version" content="8.0.1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- CSP: inline app script/style only; external code limited to HERE SDK. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://js.api.here.com; style-src 'self' 'unsafe-inline' https://js.api.here.com; img-src 'self' data: blob: https://*.hereapi.com https://*.here.com; connect-src https://*.hereapi.com https://*.here.com; font-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="application-version" content="8.0.2">
 <meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
 <title>Rideshare MY Booking</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
@@ -877,7 +880,7 @@
     .share-actions {grid-template-columns:1fr}
   }
 
-  /* v8.0.1 consolidated booking */
+  /* v8.0.2 consolidated booking */
   .mode-tabs,.booking-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
   .mode-tabs button,.booking-tabs button button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
   .mode-tabs button.active,.booking-tabs button.active button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
@@ -927,7 +930,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">CONSOLIDATED v8.0.1 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">CONSOLIDATED v8.0.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -939,8 +942,8 @@
     </div>
     <section class="booking-panel" id="booking-top">
       <div class="bk-grid">
-        <div class="bk-field"><label for="paxName">Full name *</label><input id="paxName" autocomplete="name" placeholder="Your name"></div>
-        <div class="bk-field"><label for="phoneNum">Phone *</label><input id="phoneNum" type="tel" autocomplete="tel" placeholder="+60 12-345 6789"></div>
+        <div class="bk-field"><label for="paxName">Full name *</label><input id="paxName" maxlength="80" autocomplete="name" placeholder="Your name"></div>
+        <div class="bk-field"><label for="phoneNum">Phone *</label><input id="phoneNum" type="tel" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="+60 12-345 6789"></div>
         <div class="bk-field bk-full"><label for="dateTime">Date &amp; time *</label><input id="dateTime" type="datetime-local"></div>
       </div>
     </section>
@@ -949,7 +952,7 @@
     <div class="routing-wrapper">
       <label class="route-label" for="pickup">Pickup from *</label>
       <div class="input-container">
-        <input class="location-input" type="text" id="pickup" placeholder="Pickup from (e.g. Setia Alam, KLCC, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
+        <input class="location-input" type="text" maxlength="200" id="pickup" placeholder="Pickup from (e.g. Setia Alam, KLCC, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Pickup location" aria-expanded="false" aria-controls="pickup-suggestions">
         <div class="action-group">
           <button class="icon-btn" id="current-loc-btn" title="Use current location" aria-label="Use current location">🎯</button>
           <button class="icon-btn clear-btn" id="clear-pickup" title="Clear pickup" aria-label="Clear pickup">&times;</button>
@@ -966,7 +969,7 @@
 
       <label class="route-label" for="dropoff">To destination *</label>
       <div class="input-container">
-        <input class="location-input" type="text" id="dropoff" placeholder="To destination (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
+        <input class="location-input" type="text" maxlength="200" id="dropoff" placeholder="To destination (e.g. Genting, KLIA)..." autocomplete="off" enterkeyhint="search" aria-label="Drop-off location" aria-expanded="false" aria-controls="dropoff-suggestions">
         <div class="action-group">
           <button class="icon-btn clear-btn" id="clear-dropoff" title="Clear drop-off" aria-label="Clear drop-off">&times;</button>
         </div>
@@ -1132,6 +1135,10 @@
 <script type="text/javascript">
 (() => {
   'use strict';
+  /* Rideshare MY v8.0.2 - sanitized build.
+     No embedded API key; HERE key in localStorage only, excluded from backups;
+     user/API text escaped via escHtml before innerHTML; settings, routes and
+     imports pass through sanitizers; booking draft holds no PII. */
 
   // No API key is embedded in this file. Kept in localStorage on this device only (never in JSON backups).
   const HERE_API_KEY_STORAGE = 'rideshareMyHereApiKey';
@@ -1162,7 +1169,7 @@
   // All monetary values are stored and calculated as integer sen (cents).
   const GUARANTEED_DRIVER_MIN_CENTS = 800;
   const ADMIN_COMMISSION_THRESHOLD_CENTS = 1000;
-  // v8.0.1 win-win fare rule (all money in sen):
+  // v8.0.2 win-win fare rule (all money in sen):
   // RM5 base + RM1.15/km (0-15) + RM1.05/km (15-40) + RM0.95/km (>40)
   // + RM0.30/extra traffic minute + RM2 extra pax + RM2/luggage point over 3
   // + RM10 airport OR RM0.25/km return contribution above 40 km. Min RM8.
@@ -1569,7 +1576,7 @@
   }
 
   const state = {
-    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v8.0.1: customers always get published rates
+    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v8.0.2: customers always get published rates
     pickup: null,
     dropoff: null,
     vias: [],
@@ -1651,7 +1658,7 @@
     if (!isValidCoordPoint(raw.pickup) || !isValidCoordPoint(raw.dropoff)) return null;
     const cleanVias = Array.isArray(raw.vias)
       ? raw.vias.filter(isValidCoordPoint).slice(0, MAX_VIA_STOPS).map(v => ({
-          title: v.title.trim(),
+          title: v.title.trim().slice(0, 200),
           lat: Number(v.lat),
           lng: Number(v.lng)
         }))
@@ -1659,12 +1666,12 @@
     return {
       label: typeof raw.label === 'string' ? raw.label.trim().slice(0, 48) : '',
       pickup: {
-        title: raw.pickup.title.trim(),
+        title: raw.pickup.title.trim().slice(0, 200),
         lat: Number(raw.pickup.lat),
         lng: Number(raw.pickup.lng)
       },
       dropoff: {
-        title: raw.dropoff.title.trim(),
+        title: raw.dropoff.title.trim().slice(0, 200),
         lat: Number(raw.dropoff.lat),
         lng: Number(raw.dropoff.lng)
       },
@@ -1975,7 +1982,6 @@
       }
       return true;
     } catch (e) {
-      console.warn('Map init warning:', e);
       return false;
     }
   }
@@ -2961,7 +2967,10 @@
         fetch(`${baseUrl}&avoid[features]=tollRoad`, { signal: ctrl.signal }).catch(() => null)
       ];
 
-      const [mainRes, shortRes, tollFreeRes] = await Promise.all(reqPromises);
+      const timeoutId = setTimeout(() => ctrl.abort(), 20000);
+      let mainRes, shortRes, tollFreeRes;
+      try { [mainRes, shortRes, tollFreeRes] = await Promise.all(reqPromises); }
+      finally { clearTimeout(timeoutId); }
       if (!mainRes.ok) throw new Error('HERE Routing HTTP ' + mainRes.status);
       const mainData = await mainRes.json();
 
@@ -3438,6 +3447,8 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   $('import-backup-file').onchange = e => {
     const f = e.target.files?.[0];
     if (!f) return;
+    // Sanitize: reject oversized backups before parsing.
+    if (f.size > 512 * 1024) { showError('Backup file too large (max 512 KB).'); e.target.value = ''; return; }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -3641,7 +3652,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
 
-  /* ===== v8.0.1 consolidated customer booking (from RideDirect form) ===== */
+  /* ===== v8.0.2 consolidated customer booking (from RideDirect form) ===== */
   const DRIVER_WHATSAPP = '60108988182';
   const booking = { ref:'',
     luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
@@ -3763,11 +3774,13 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
     $('bk-modal').classList.remove('open');
   };
   const DRAFT_KEY='rideshareBookingDraft';
-  const draftFields=['paxName','phoneNum','dateTime','bkAdults','bkChildren'];
-  function saveDraft(){ try{ const d={luggage:booking.luggage};
+  // Privacy: draft stores NO name/phone. Non-PII fields only, expires in 24h.
+  const draftFields=['dateTime','bkAdults','bkChildren'];
+  function saveDraft(){ try{ const d={savedAt:Date.now(),luggage:booking.luggage};
     draftFields.forEach(id=>d[id]=$(id).value); localStorage.setItem(DRAFT_KEY,JSON.stringify(d)); }catch(e){} }
   (function restoreDraft(){ try{ const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null'); if(!d) return;
-    draftFields.forEach(id=>{ if(d[id]!=null) $(id).value=d[id]; });
+    if (!d.savedAt || Date.now() - d.savedAt > 24*60*60*1000) { localStorage.removeItem(DRAFT_KEY); return; }
+    draftFields.forEach(id=>{ if(typeof d[id]==='string' && d[id].length<=32) $(id).value=d[id]; });
     if(d.luggage) Object.assign(booking.luggage,d.luggage);
     Object.keys(booking.luggage).forEach(id=>{ booking.luggage[id]=Math.max(0,Math.min(LUG_MAX[id],booking.luggage[id]|0));
       const s=$(id); if(s) s.textContent=booking.luggage[id]; });
