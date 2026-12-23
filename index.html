@@ -7,7 +7,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <!-- CSP: inline app script/style only; external code limited to HERE SDK. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://js.api.here.com; style-src 'self' 'unsafe-inline' https://js.api.here.com; img-src 'self' data: blob: https://*.hereapi.com https://*.here.com; connect-src https://*.hereapi.com https://*.here.com; font-src 'self' data:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<meta name="application-version" content="8.0.2">
+<meta name="application-version" content="8.0.3">
 <meta name="description" content="Malaysian transport fare estimator and customer booking form with multi-route selector sorted by distance, HERE v8 toll engine, nationwide toll plaza resolver, and offline fare estimate.">
 <title>Rideshare MY Booking</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
@@ -880,7 +880,7 @@
     .share-actions {grid-template-columns:1fr}
   }
 
-  /* v8.0.2 consolidated booking */
+  /* v8.0.3 consolidated booking */
   .mode-tabs,.booking-tabs{display:flex;gap:6px;background:#f1eaf5;padding:5px;border-radius:12px;margin:0 0 10px}
   .mode-tabs button,.booking-tabs button button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13px;color:#6a5a72;cursor:pointer}
   .mode-tabs button.active,.booking-tabs button.active button.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px #0002}
@@ -930,7 +930,7 @@
   <main id="search-panel">
     <div class="header-row">
       <h2>Fare Estimator</h2>
-      <span class="version">CONSOLIDATED v8.0.2 <span id="regression-status" aria-live="polite">· checks pending</span></span>
+      <span class="version">CONSOLIDATED v8.0.3 <span id="regression-status" aria-live="polite">· checks pending</span></span>
     </div>
 
     <div id="api-key-banner" class="api-key-banner" role="region" aria-label="HERE API key setup">
@@ -1135,7 +1135,7 @@
 <script type="text/javascript">
 (() => {
   'use strict';
-  /* Rideshare MY v8.0.2 - sanitized build.
+  /* Rideshare MY v8.0.3 - sanitized build.
      No embedded API key; HERE key in localStorage only, excluded from backups;
      user/API text escaped via escHtml before innerHTML; settings, routes and
      imports pass through sanitizers; booking draft holds no PII. */
@@ -1169,20 +1169,23 @@
   // All monetary values are stored and calculated as integer sen (cents).
   const GUARANTEED_DRIVER_MIN_CENTS = 800;
   const ADMIN_COMMISSION_THRESHOLD_CENTS = 1000;
-  // v8.0.2 win-win fare rule (all money in sen):
-  // RM5 base + RM1.15/km (0-15) + RM1.05/km (15-40) + RM0.95/km (>40)
-  // + RM0.30/extra traffic minute + RM2 extra pax + RM2/luggage point over 3
-  // + RM10 airport OR RM0.25/km return contribution above 40 km. Min RM8.
+  // v8.0.3 win-win fare rule (all money in sen):
+  // RM5 base + RM1.35/km (0-15) + RM1.25/km (15-40) + RM1.15/km (>40)
+  // + RM0.30/extra traffic minute (normal 50 km/h, cap 40% of distance fare)
+  // + RM2 extra pax (first 2 chargeable free, first child free)
+  // + RM2/luggage point over 3 (S=1,M=2,L=3, max 6 points, cap RM6)
+  // + RM10 airport OR RM0.45/km return contribution above 40 km (never both). Min RM8.
+  // Tolls added separately, excluded from commission; all-in total rounded up last.
   const DEFAULT_SETTINGS = Object.freeze({
     baseFare: 500,
-    rateTier1: 115,
-    rateTier2: 105,
-    rateTier3: 95,
+    rateTier1: 135,
+    rateTier2: 125,
+    rateTier3: 115,
     trafficPerMin: 30,
     extraPassenger: 200,
     luggagePerPoint: 200,
     airportSurcharge: 1000,
-    returnPerKm: 25,
+    returnPerKm: 45,
     minimumFare: GUARANTEED_DRIVER_MIN_CENTS,
     urbanSurcharge: 300,
     hillSurcharge: 2500,
@@ -1192,7 +1195,7 @@
     offlineRoadFactor: 1.30
   });
 
-  const SETTINGS_KEY = 'rideshareMY.settings';
+  const SETTINGS_KEY = 'rideshareMY.settings.v803'; // bumped: old saved rates must not override v8.0.3 fare rule
   const ROUTES_STORAGE_KEY = 'rideshareMY.routes';
   const TOLL_PREF_KEY = 'rideshareMY.tollPaymentPref';
   const MAX_PINNED_ROUTES = 8;
@@ -1576,7 +1579,7 @@
   }
 
   const state = {
-    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v8.0.2: customers always get published rates
+    settings: new URLSearchParams(location.search).get('mode')==='driver' ? loadSettings() : { ...DEFAULT_SETTINGS }, // v8.0.3: customers always get published rates
     pickup: null,
     dropoff: null,
     vias: [],
@@ -3491,13 +3494,13 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
         moneyUnit: 'cents'
       });
       const fare = calcFare(100, 'A', 'B', [], 450);
-      check('Return contribution above 40km', fare.longHaul === 1500);
+      check('Return contribution above 40km', fare.longHaul === 2700);
       const f10 = calcFare(10, 'A', 'B', [], 0, { durationMin: 18, adults: 2, children: 0, luggageLarge: 0, luggageMedium: 1, luggageSmall: 0 });
-      check('v8 10km = RM16.50 exact', f10.transportFare === 1650);
+      check('v8.0.3 10km = RM20.30 exact (5 + 13.50 + 1.80 traffic)', f10.transportFare === 2030);
       const fJam = calcFare(10, 'A', 'B', [], 0, { durationMin: 35, adults: 2, children: 0, luggageLarge: 0, luggageMedium: 0, luggageSmall: 0 });
-      check('v8 traffic only extra minutes', fJam.trafficCharge === 460);
+      check('v8.0.3 traffic extra minutes capped at 40% distance fare', fJam.trafficCharge === 540);
       const fFam = calcFare(30, 'A', 'B', [], 300, { durationMin: 40, adults: 2, children: 2, luggageLarge: 2, luggageMedium: 0, luggageSmall: 0 });
-      check('v8 family+luggage 30km', fFam.passengerCharge === 200 && fFam.luggageCharge === 600 && fFam.customerTotal === 4900);
+      check('v8 family+luggage 30km', fFam.passengerCharge === 200 && fFam.luggageCharge === 600 && fFam.customerTotal === 5620);
       const fAir = calcFare(80, 'A', 'KLIA', [], 1200, { durationMin: 75, adults: 2, children: 0, luggageLarge: 1, luggageMedium: 1, luggageSmall: 0 });
       check('v8 airport replaces return charge', fAir.airportSurcharge === 1000 && fAir.longHaul === 0);
       check('Commission cannot exceed transport fare', fare.deduction <= fare.transportFare);
@@ -3652,7 +3655,7 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
   }
 
 
-  /* ===== v8.0.2 consolidated customer booking (from RideDirect form) ===== */
+  /* ===== v8.0.3 consolidated customer booking (from RideDirect form) ===== */
   const DRIVER_WHATSAPP = '60108988182';
   const booking = { ref:'',
     luggage:{ luggageLarge:0, luggageMedium:0, luggageSmall:0 } };
@@ -3741,6 +3744,8 @@ Total fare including tolls: ${rm(rt.fare.customerTotal)}`;
     if(rt.fare.passengerCharge>0) m+=`*Extra passenger:* ${rm(rt.fare.passengerCharge)}\n`;
     if(rt.fare.luggageCharge>0) m+=`*Luggage charge:* ${rm(rt.fare.luggageCharge)}\n`;
     if(rt.fare.airportSurcharge>0) m+=`*Airport surcharge:* ${rm(rt.fare.airportSurcharge)}\n`;
+    if(rt.fare.longHaul>0) m+=`*Return contribution:* ${rm(rt.fare.longHaul)}\n`;
+    if(rt.fare.tollCents>0) m+=`*Tolls:* ${rm(rt.fare.tollCents)}\n`;
     m+=`*Total fare including tolls: ${rm(rt.fare.customerTotal)}*`;
     return m;
   }
