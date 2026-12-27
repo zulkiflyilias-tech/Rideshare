@@ -9,7 +9,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://js.api.here.com; style-src 'self' 'unsafe-inline' https://js.api.here.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.hereapi.com https://*.here.com; worker-src blob:; font-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="application-version" content="9.2.3">
 <meta name="description" content="jomm Malaysian ride fare estimator and customer booking form with curated Best, Cheapest and Fastest route selector.">
-<title>jomm v9.4.0</title>
+<title>jomm v9.4.1</title>
 <link rel="stylesheet" type="text/css" href="https://js.api.here.com/v3/3.2/mapsjs-ui.css">
 <style>
   :root {
@@ -1186,7 +1186,7 @@ body.nav-live #live-nav-tools{display:flex}
 
   const GUARANTEED_DRIVER_MIN_CENTS = 800;
 
-  const APP_VERSION = 'v9.4.0';
+  const APP_VERSION = 'v9.4.1';
   const DEFAULT_SETTINGS = Object.freeze({
     baseFare: 500,
     rateTier1: 135,
@@ -2596,7 +2596,7 @@ function _headingOk(id,h){
 
 const TOLL_CONFIRMED_KEY='jommTollConfirmedPins_v2';
 const TOLL_PIN_TTL_MS=90*24*60*60*1000; // confirmed pins expire after 90 days and re-confirm automatically
-const TOLL_PIN_REV={}; // bump a plaza id here to invalidate only that pin, e.g. {'OPN-24':2}
+const TOLL_PIN_REV={'SKVE-01':2,'SKVE-02':2,'SKVE-03':2,'SKVE-04':2,'LEKAS-01':2,'LEKAS-02':2,'LEKAS-03':2,'LEKAS-04':2,'LEKAS-05':2,'LEKAS-06':2,'SDE-01':2,'SDE-02':2,'SDE-03':2,'SDE-04':2}; // v9.4.1: purge HERE pins poisoned by generic-name matches (SDE charged in Kajang)
 const TOLL_PIN_REV_DEFAULT=1;
 function _loadConfirmedPins(){
   try{
@@ -2653,6 +2653,23 @@ async function _resolveMissingTollCoords(allPoints){
           const tollish=/tol|toll/i.test(title+' '+cats);
           const nameHit=name.toLowerCase().split(/\s+/).some(w=>w.length>3 && (title+' '+(item.address?.label||'')).toLowerCase().includes(w));
           if(!tollish && !nameHit) continue;
+          // Region guard: a missing-coordinate plaza can only be confirmed inside its
+          // network's home region. Stops generic HERE toll results in another state
+          // (e.g. SDE Johor matching a Kajang toll) from poisoning the pin.
+          const REGION={'SKVE':[2.80,3.10,101.30,101.90],'LEKAS':[2.60,3.10,101.70,102.05],'SDE':[1.30,1.90,103.50,104.30]};
+          const rg=REGION[net];
+          if(rg && (pos.lat<rg[0]||pos.lat>rg[1]||pos.lng<rg[2]||pos.lng>rg[3])) continue;
+          // Generic HERE title (no name match) is only trusted if the result is not
+          // sitting on top of an already-known primary plaza: that known plaza is
+          // almost certainly what HERE actually found.
+          if(!nameHit){
+            const kx2=111320*Math.cos(pos.lat*Math.PI/180);
+            const onKnown=TOLL_DB.plazas.some(p=>p[2]!=null && Math.hypot((pos.lng-p[3])*kx2,(pos.lat-p[2])*110540)<600);
+            if(onKnown) continue;
+          }
+          // One HERE place cannot confirm two different primary plazas.
+          const claimed=Object.values(pins).some(p=>p.hereLat!=null && Math.hypot((pos.lng-p.hereLng)*111320*Math.cos(pos.lat*Math.PI/180),(pos.lat-p.hereLat)*110540)<300);
+          if(claimed) continue;
           const near=nearestOnRoute(pos.lat,pos.lng);
           if(!near || near.distM>600) continue; // exists, but not on this route: do not cache yet
           // Snap cached pin onto the polyline so it can never sit in the 200-600m dead zone:
