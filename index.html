@@ -1045,6 +1045,7 @@ body.nav-live #live-nav-tools{display:flex}
         <div class="detail-row total-bold"><span>Exact transport fare</span><span id="calc-transport-fare" style="color:var(--primary-light)">RM 0.00</span></div>
         <div class="detail-row"><span>Exact total</span><span id="calc-exact-total">RM 0.00</span></div>
         <div class="detail-row"><span>Rounding adjustment</span><span id="calc-rounding-adj">RM 0.00</span></div>
+        <div id="toll-rows"></div>
         <div class="detail-row total-bold"><span id="calc-customer-total-label">Customer quotation (rounded)</span><span id="calc-customer-total" style="color:#fff">RM 0.00</span></div>
         <div class="detail-row"><span>Admin commission (on fare)</span><span id="calc-deduction">RM 0.00</span></div>
         <div class="detail-row driver-net-highlight"><span>Driver net collection (after commission)</span><span id="driver-net-fare">RM 0.00</span></div>
@@ -1185,7 +1186,7 @@ body.nav-live #live-nav-tools{display:flex}
 
   const GUARANTEED_DRIVER_MIN_CENTS = 800;
 
-  const APP_VERSION = 'v9.3.0';
+  const APP_VERSION = 'v9.3.1';
   const DEFAULT_SETTINGS = Object.freeze({
     baseFare: 500,
     rateTier1: 135,
@@ -2863,12 +2864,21 @@ function getVisibleRouteIndexes() {
     $('calc-exact-total').textContent = rm(rt.fare.exactTotal);
     $('calc-rounding-adj').textContent = (rt.fare.roundingAdjustment > 0 ? '+' : rt.fare.roundingAdjustment < 0 ? '−' : '') + rm(Math.abs(rt.fare.roundingAdjustment));
     $('calc-customer-total').textContent = rm(grandTotalCents(rt));
+    { const tr=$('toll-rows');
+      if(tr){
+        const items=rt.toll?.items||[];
+        tr.innerHTML='<div class="detail-row total-bold"><span>🛣 Toll plazas (from \u2192 to)</span><span>'+rm(rt.toll?.totalCents||0)+'</span></div>'
+          +(items.length?items.map(x=>'<div class="detail-row"><span>'+x.order+'. '+escHtml(x.label)+'</span><span>'+rm(x.cents)+'</span></div>').join('')
+                        :'<div class="detail-row"><span>No toll plazas detected</span><span>'+rm(0)+'</span></div>')
+          +((rt.toll?.warnings||[]).map(w=>'<div class="detail-row"><span>⚠ '+escHtml(w)+'</span><span></span></div>').join(''));
+      }
+    }
     { const cl=$('calc-customer-total-label'); if(cl) cl.textContent='Customer quotation incl. tolls (fare rounded + tolls)'; }
     $('calc-deduction').textContent = rm(rt.fare.deduction);
     $('driver-net-fare').textContent = rm(rt.fare.driverGross);
 
     const s = state.settings;
-    $('fare-policy-note').textContent = `Base ${rm(s.baseFare)} + ${rm(s.rateTier1)}/km (0-15), ${rm(s.rateTier2)}/km (15-40), ${rm(s.rateTier3)}/km (>40) · Traffic ${rm(s.trafficPerMin)}/extra min · Min ${rm(s.minimumFare)} · Effective ${rm(rt.fare.effectivePerKmCents)}/km · Commission ${s.adminPercent}% on base+distance only, min ${rm(s.adminMinimum)}, max ${rm(s.adminMaximum)}, total rounded to nearest last.${rt.toll&&rt.toll.totalCents>0?' Tolls '+rm(rt.toll.totalCents)+': '+tollBreakdownText(rt)+'.':''}`;
+    $('fare-policy-note').textContent = `Base ${rm(s.baseFare)} + ${rm(s.rateTier1)}/km (0-15), ${rm(s.rateTier2)}/km (15-40), ${rm(s.rateTier3)}/km (>40) · Traffic ${rm(s.trafficPerMin)}/extra min · Min ${rm(s.minimumFare)} · Effective ${rm(rt.fare.effectivePerKmCents)}/km · Commission ${s.adminPercent}% on base+distance only, min ${rm(s.adminMinimum)}, max ${rm(s.adminMaximum)}, total rounded to nearest last.`;
 
     initHereMapIfNeeded();
     if (map && mapGroup && rt.points.length > 1) {
