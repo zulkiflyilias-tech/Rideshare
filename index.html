@@ -1186,7 +1186,7 @@ body.nav-live #live-nav-tools{display:flex}
 
   const GUARANTEED_DRIVER_MIN_CENTS = 800;
 
-  const APP_VERSION = 'v9.3.2';
+  const APP_VERSION = 'v9.3.3';
   const DEFAULT_SETTINGS = Object.freeze({
     baseFare: 500,
     rateTier1: 135,
@@ -2590,7 +2590,7 @@ function calcToll(points){
       const qx=a.x+t*dx,qy=a.y+t*dy,d=Math.hypot(px-qx,py-qy);
       if(d<=TOLL_RADIUS_M && (!best||d<best.distM)){
         const heading=(Math.atan2(dx,dy)*180/Math.PI+360)%360;
-        best={distM:d,routeDistanceM:cum[i]+t*Math.sqrt(L2),headingDeg:Math.round(heading),segmentIndex:i};
+        best={distM:d,routeDistanceM:cum[i]+t*Math.sqrt(L2),headingDeg:Math.round(heading),segmentIndex:i,snappedLat:qy/ky,snappedLng:qx/kx};
       }
     }
     if(best) detected.push({id,name,type,net,val,...best,chargeable:_headingOk(id,best.headingDeg)});
@@ -2605,9 +2605,9 @@ function calcToll(points){
       if(d.id.startsWith('GNT-')){
         if(gentingCharged){ i++; continue; } // pay Genting once per trip
         gentingCharged=true;
-        items.push({label:'Genting entry ('+d.name.replace(' Entry Plaza','')+')',cents:d.val,routeDistanceM:Math.round(d.routeDistanceM)});
+        items.push({label:'Genting entry ('+d.name.replace(' Entry Plaza','')+')',cents:d.val,routeDistanceM:Math.round(d.routeDistanceM),snappedLat:d.snappedLat,snappedLng:d.snappedLng,distM:Math.round(d.distM)});
       } else {
-        items.push({label:d.net+' '+d.name,cents:d.val,routeDistanceM:Math.round(d.routeDistanceM)});
+        items.push({label:d.net+' '+d.name,cents:d.val,routeDistanceM:Math.round(d.routeDistanceM),snappedLat:d.snappedLat,snappedLng:d.snappedLng,distM:Math.round(d.distM)});
       }
       i++; continue;
     }
@@ -2617,7 +2617,7 @@ function calcToll(points){
     if(entry.id===exit.id){
       warnings.push('Single '+d.net+' plaza detected ('+entry.name+') — entry/exit pair incomplete, not charged');
     } else {
-      items.push({label:d.net+' '+entry.name+' \u2192 '+exit.name,cents:_tollFareCents(d.net,entry.val,exit.val),routeDistanceM:Math.round(entry.routeDistanceM)});
+      items.push({label:d.net+' '+entry.name+' \u2192 '+exit.name,cents:_tollFareCents(d.net,entry.val,exit.val),routeDistanceM:Math.round(entry.routeDistanceM),snappedLat:entry.snappedLat,snappedLng:entry.snappedLng,distM:Math.round(entry.distM)});
     }
     i=j+1;
   }
@@ -2868,7 +2868,7 @@ function getVisibleRouteIndexes() {
       if(tr){
         const items=rt.toll?.items||[];
         tr.innerHTML='<div class="detail-row total-bold"><span>🛣 Toll plazas (from \u2192 to)</span><span>'+rm(rt.toll?.totalCents||0)+'</span></div>'
-          +(items.length?items.map(x=>'<div class="detail-row"><span>'+x.order+'. '+escHtml(x.label)+'</span><span>'+rm(x.cents)+'</span></div>').join('')
+          +(items.length?items.map(x=>'<div class="detail-row"><span>'+x.order+'. '+escHtml(x.label)+(x.snappedLat?'<br><small style="opacity:.65">HERE polyline: '+x.snappedLat.toFixed(6)+', '+x.snappedLng.toFixed(6)+' ('+x.distM+' m from plaza pin)</small>':'')+'</span><span>'+rm(x.cents)+'</span></div>').join('')
                         :'<div class="detail-row"><span>No toll plazas detected</span><span>'+rm(0)+'</span></div>')
           ;
       }
